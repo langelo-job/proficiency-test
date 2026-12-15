@@ -76,6 +76,8 @@ audio{width:100%;max-width:420px;margin-top:6px}
 .overlay .box{background:#fff;border-radius:12px;padding:24px 28px;max-width:460px;width:100%}
 .overlay .box h2{margin-bottom:8px}
 table.checks td:first-child{width:190px;font-weight:600}
+.optcard{padding:12px 14px;margin:10px 0}
+.optcard table td{padding:3px 8px;font-size:13px;border-bottom:1px solid var(--line)}
 .photo img{width:260px;max-width:100%;border-radius:8px;border:1px solid var(--line);display:block;margin-top:10px}
 </style>
 </head>
@@ -365,7 +367,7 @@ function currentCandidate(){
 }
 function progressBody(step, status){
   return JSON.stringify({ format:"epa-progress", attemptId, testName:CONFIG.testName, candidate:currentCandidate(), step, status,
-    startedAt:state.startedAt, counts:P.counts, focusLost:P.focusLost, strikes:P.strikes });
+    startedAt:state.startedAt, counts:P.counts, focusLost:P.focusLost, strikes:P.strikes, option: state.option ? state.option.label : "" });
 }
 function ping(step, status){
   if (!CONFIG.googleScriptUrl || !attemptId) return;
@@ -600,17 +602,28 @@ async function recordItem(seconds, earlyBtn, onTick){
 
 /* ---------- start screen ---------- */
 function speakingMinutes(sec){ return Math.ceil(sec.items.reduce((t,i)=>t+(i.prep||0)+i.rec+(i.kind==="repeat"?6:i.kind==="retell"?20:0)+3,0)/60); }
+// The three assessment options a candidate can choose after registering.
+const OPTIONS = [
+  { id:1, label:"Option 1: Language skills", desc:"Grammar, vocabulary, reading, listening and speaking.", sections:["grammar","vocab","reading","listening","speaking"] },
+  { id:2, label:"Option 2: Written communication", desc:"Write a professional reply to a customer email.", sections:["writing"] },
+  { id:3, label:"Option 3: Full assessment", desc:"All sections: Option 1 and Option 2 together.", sections:["grammar","vocab","reading","listening","speaking","writing"] }
+];
+let TEST = SECTIONS;   // the sections in the chosen option
+const secMinutes = s => s.type === "speaking" ? speakingMinutes(s) : Math.round(s.time/60);
+const optMinutes = o => SECTIONS.filter(s => o.sections.includes(s.id)).reduce((t,s) => t + secMinutes(s) + 1, 0);   // +1 min per section for instructions
 function renderStart(){
   setHeader("", 0);
-  const rows = SECTIONS.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.title)}</td><td>${s.type==="speaking" ? "about "+speakingMinutes(s) : Math.round(s.time/60)} min</td></tr>`).join("");
+  const optCards = OPTIONS.map(o => `<label class="opt optcard" data-opt="${o.id}"><input type="radio" name="testOption" value="${o.id}">
+      <span style="flex:1"><b>${esc(o.label)}</b> <span class="pill" style="float:right">about ${optMinutes(o)} min</span><br>
+      <span class="muted">${esc(o.desc)}</span>
+      <table style="margin-top:6px">${SECTIONS.filter(s => o.sections.includes(s.id)).map(s => `<tr><td>${esc(s.id === "speaking" ? "Speaking (recorded)" : s.title)}</td><td style="width:90px">${s.type==="speaking" ? "about " : ""}${secMinutes(s)} min</td></tr>`).join("")}</table></span></label>`).join("");
   $("#app").innerHTML = `
   ${CONFIG.googleScriptUrl ? "" : `<div class="card notice"><b>This test isn't ready yet.</b> The administrator needs to add the Google Sheets link (googleScriptUrl) in the page settings.</div>`}
   <div class="card">
     ${CONFIG.logo ? `<img class="logo-big" src="${CONFIG.logo}" alt="${esc(CONFIG.organisation)}">` : ""}
     <h1>${esc(CONFIG.testName)}</h1>
     ${CONFIG.organisation && !CONFIG.logo ? `<p class="muted">${esc(CONFIG.organisation)}</p>` : ""}
-    <p>This assessment checks your English for professional, customer-facing work. It takes about 55 minutes and must be completed in one sitting.</p>
-    <table><tr><th>#</th><th>Section</th><th>Time</th></tr>${rows}</table>
+    <p>This assessment checks your English for professional, customer-facing work. After you enter your details, choose one of three options. Each option must be completed in one sitting.</p>
     <h3>Rules</h3>
     <ul class="tight">
       <li>Use Google Chrome or Microsoft Edge on a laptop or desktop, with a webcam and a headset.</li>
@@ -630,7 +643,12 @@ function renderStart(){
     <div class="wc" id="fieldHint"></div>
   </div>
   <div class="card">
-    <h2>2. System check</h2>
+    <h2>2. Choose your assessment</h2>
+    <p class="muted">Select the option your recruiter asked you to take. Times are approximate and don't include about 5 minutes for the setup steps below.</p>
+    ${optCards}
+  </div>
+  <div class="card">
+    <h2>3. System check</h2>
     <p class="muted">Allow your camera and microphone. Your camera preview appears in the bottom-right corner.</p>
     <div class="row" style="margin-top:6px"><button id="camBtn">Allow camera and microphone</button></div>
     <table class="checks" style="margin-top:14px" id="checks"></table>
@@ -644,7 +662,7 @@ function renderStart(){
     <div id="micStatus"></div>
   </div>
   <div class="card">
-    <h2>3. Identity photo</h2>
+    <h2>4. Identity photo</h2>
     <p class="muted">Hold your government photo ID (Aadhaar, PAN, passport, driving licence or voter ID) next to your face, make sure both are clearly visible, and take a photo.</p>
     <p class="muted">Then sit the way you will during the test, looking straight at the screen, before you press Start. The camera uses this position to tell when your head or eyes turn away.</p>
     <div class="row" style="margin-top:6px"><button class="secondary" id="photoBtn" disabled>Take photo</button></div>
@@ -683,9 +701,20 @@ function renderStart(){
     if (attemptId && P.stream && !P.camPinged){ P.camPinged = true; ping("System check · camera allowed", "Not started"); }
     if (attemptId && !screensOk() && !P.screenPinged){ P.screenPinged = true; ping("System check · blocked by a second screen", "Not started"); }
     if (attemptId && P.photo && !P.photoPinged){ P.photoPinged = true; ping("System check · ID photo taken", "Not started"); }
-    $("#beginBtn").disabled = !(CONFIG.googleScriptUrl && $("#cName").value.trim() && emailOk() && phoneOk() && P.stream && P.photo && faceOk() && screensOk() && $("#agree1").checked && $("#agree2").checked);
+    $("#beginBtn").disabled = !(CONFIG.googleScriptUrl && state.option && $("#cName").value.trim() && emailOk() && phoneOk() && P.stream && P.photo && faceOk() && screensOk() && $("#agree1").checked && $("#agree2").checked);
   };
   window.__onTick = update;
+  const params = new URLSearchParams(location.search), pre = +(params.get("option") || 0);
+  document.querySelectorAll('input[name="testOption"]').forEach(r => {
+    if (+r.value === pre) r.checked = true;
+    r.onchange = () => {
+      state.option = OPTIONS.find(o => o.id === +r.value);
+      document.querySelectorAll(".optcard").forEach(c => c.classList.toggle("sel", c.querySelector("input").checked));
+      if (attemptId) ping(`Chose ${state.option.label}`, "Not started");
+      update();
+    };
+    if (r.checked) r.onchange();
+  });
   ["cName","cEmail","cPhone"].forEach(id => $("#"+id).oninput = update);
   $("#agree1").onchange = update; $("#agree2").onchange = update;
   update();
@@ -719,6 +748,7 @@ function renderStart(){
     if (stopLvl) stopLvl();
     window.__onTick = null;
     state.candidate = { name:$("#cName").value.trim(), email:$("#cEmail").value.trim(), phone:$("#cPhone").value.trim() };
+    TEST = SECTIONS.filter(s => state.option.sections.includes(s.id));
     if (CONFIG.proctoring.requireFullscreen){ try { await document.documentElement.requestFullscreen(); } catch(e){ } }
     state.startedAt = new Date(); state.inTest = true;
     newAttempt(); ping("Started the test"); calibrate();
@@ -733,15 +763,15 @@ function renderStart(){
 function goSection(i){
   if (state.terminated) return;
   state.idx = i;
-  if (i >= SECTIONS.length) return finish();
-  renderIntro(SECTIONS[i]);
+  if (i >= TEST.length) return finish();
+  renderIntro(TEST[i]);
 }
 function renderIntro(sec){
   stopTimer(); $("#timer").textContent = "--:--"; $("#timer").classList.remove("low");
   P.section = sec.title + " (instructions)"; P.silent = false;
-  setHeader(`Section ${state.idx+1} of ${SECTIONS.length}`, state.idx/SECTIONS.length);
+  setHeader(`Section ${state.idx+1} of ${TEST.length}`, state.idx/TEST.length);
   $("#app").innerHTML = `<div class="card">
-    <div class="muted">Section ${state.idx+1} of ${SECTIONS.length}</div>
+    <div class="muted">Section ${state.idx+1} of ${TEST.length}</div>
     <h1>${esc(sec.title)}</h1>
     <ul class="tight">${sec.instructions.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
     <p class="muted">The timer starts when you press Begin.</p>
@@ -752,7 +782,7 @@ function renderIntro(sec){
 function startSection(sec){
   if (state.terminated) return;
   sec._done = false; P.section = sec.title; P.silent = (sec.type === "mcq" || sec.type === "writing");
-  ping(`Section ${state.idx+1}/${SECTIONS.length}: ${sec.title}`);
+  ping(`Section ${state.idx+1}/${TEST.length}: ${sec.title}`);
   state.sectionLog[sec.id] = { start: new Date() };
   if (sec.type === "mcq" || sec.type === "listening") renderMCQ(sec);
   else if (sec.type === "speaking") runSpeaking(sec);
@@ -811,9 +841,9 @@ function renderMCQ(sec){
 async function runSpeaking(sec){
   state.speaking = [];
   for (let i=0; i<sec.items.length; i++){
-    setHeader(`Section ${state.idx+1} of ${SECTIONS.length} · Speaking ${i+1}/${sec.items.length}`, (state.idx + i/sec.items.length)/SECTIONS.length);
+    setHeader(`Section ${state.idx+1} of ${TEST.length} · Speaking ${i+1}/${sec.items.length}`, (state.idx + i/sec.items.length)/TEST.length);
     if (state.terminated) return;
-    ping(`Section ${state.idx+1}/${SECTIONS.length}: ${sec.title} · item ${i+1} of ${sec.items.length}`);
+    ping(`Section ${state.idx+1}/${TEST.length}: ${sec.title} · item ${i+1} of ${sec.items.length}`);
     const r = await runSpeakingItem(sec.items[i], i, sec.items.length);
     if (state.terminated) return;
     state.speaking.push(r);
@@ -907,16 +937,17 @@ function finalizeTyping(text){
 function blobToDataURL(b){ return new Promise(res => { if (!b) return res(null); const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(b); }); }
 async function buildPayload(){
   const audio = await Promise.all(state.speaking.map(s => blobToDataURL(s.blob)));
-  const w = SECTIONS.find(s => s.type === "writing");
+  const w = TEST.find(s => s.type === "writing");
   return {
+    option: state.option ? { id: state.option.id, label: state.option.label } : null, sectionsTaken: TEST.map(s => s.id),
     format: "epa-v2", submissionId: attemptId, attemptId,
     status: state.rejection ? "Rejected" : "Completed", rejection: state.rejection, lastStep: state.lastStep,
     testName: CONFIG.testName, candidate: state.candidate, startedAt: state.startedAt, finishedAt: state.finishedAt,
     listeningPlays: state.listeningPlays, maxListeningPlays: CONFIG.maxListeningPlays, sectionLog: state.sectionLog,
-    sections: SECTIONS.filter(s => s.questions).map(s => ({ id:s.id, title:s.title,
+    sections: TEST.filter(s => s.questions).map(s => ({ id:s.id, title:s.title,
       questions: s.questions.map((q,qi) => ({ q:q.q, opts:q.opts, given: (state.answers[s.id]||{})[qi] ?? null })) })),
     speaking: state.speaking.map((s,i) => ({ kind:s.kind, part:s.part, prompt:s.prompt, transcript:s.transcript, duration:s.duration, recSeconds:s.recSeconds, audio:audio[i] })),
-    writing: { prompt: w ? w.prompt : "", minWords: w ? w.minWords : 0, maxWords: w ? w.maxWords : 0, text: state.writing },
+    writing: { taken: !!w, prompt: w ? w.prompt : "", minWords: w ? w.minWords : 0, maxWords: w ? w.maxWords : 0, text: state.writing },
     proctoring: { photo:P.photo, snapshots:P.snapshots, events:P.events, counts:P.counts, focusLost:P.focusLost, awaySeconds:Math.round(P.awayMs/1000),
       fullscreenExits:P.fsExits, pasteAttempts:P.pasteAttempts, typing:P.typing, extensions:P.ext, multipleScreens:P.multiScreen,
       strikes:P.strikes, autoReject:CONFIG.autoReject,
