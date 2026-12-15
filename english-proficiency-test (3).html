@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>English Proficiency Assessment</title>
+<style>
+
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1d2433;--muted:#5d6678;--line:#dde1e8;--accent:#2c5cc5;--accent-soft:#e8eefb;--ok:#1d7a46;--warn:#b25b00;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:5}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;gap:12px}
+.brand{font-weight:650;display:flex;align-items:center;gap:12px}
+#logoImg{height:40px;width:auto}
+.logo-big{height:72px;width:auto;display:block;margin-bottom:14px}
+.ty{text-align:center;padding:40px 28px}
+.ty .tick{width:64px;height:64px;border-radius:50%;background:#e9f6ee;color:var(--ok);font-size:34px;line-height:64px;margin:0 auto 16px;font-weight:700}
+.ty .logo-big{margin:0 auto 22px}
+.ty ul{text-align:left;display:inline-block;margin:6px 0 0}
+.meta{display:flex;gap:16px;align-items:center;color:var(--muted);font-size:14px}
+#timer{font-variant-numeric:tabular-nums;font-weight:650;color:var(--ink);background:var(--accent-soft);padding:4px 10px;border-radius:6px}
+#timer.low{background:#fdecea;color:var(--bad)}
+.progress{height:4px;background:var(--line)}
+.progress>div{height:100%;width:0;background:var(--accent);transition:width .3s}
+main{max-width:820px;margin:28px auto;padding:0 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px 28px;margin-bottom:18px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:20px;margin:0 0 6px}h3{font-size:16px;margin:20px 0 8px}
+.muted{color:var(--muted)}
+label.field{display:block;margin:14px 0 4px;font-weight:550;font-size:14px}
+input[type=text],input[type=email],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:260px;resize:vertical}
+button{font:inherit;border:0;border-radius:8px;padding:10px 18px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+button.secondary{background:var(--accent-soft);color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.q{padding:16px 0;border-top:1px solid var(--line)}
+.q:first-child{border-top:0;padding-top:0}
+.qnum{font-weight:650;color:var(--accent);margin-right:6px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}
+.opt:hover{background:#fafbfd}
+.opt input{margin-top:5px}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.passage{background:#fafbfd;border-left:3px solid var(--accent);padding:14px 18px;border-radius:6px;user-select:none;-webkit-user-select:none;margin-top:14px}
+.passage p{margin:0 0 10px}.passage p:last-child{margin:0}
+.notice{background:#fff7e6;border:1px solid #f2d39b;padding:10px 14px;border-radius:8px;font-size:14px;margin-top:12px}
+.good{background:#e9f6ee;border-color:#a8d8b9}
+.speak-stage{text-align:center;padding:10px 0}
+.speak-text{font-size:20px;line-height:1.6;margin:18px auto;max-width:640px;user-select:none;-webkit-user-select:none}
+.status{font-size:15px;font-weight:600;margin-top:10px;min-height:22px}
+.rec-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:6px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.count{font-size:42px;font-weight:700;font-variant-numeric:tabular-nums;min-height:56px}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;max-width:320px;margin:10px auto}
+.meter>div{height:100%;width:0;background:var(--ok);transition:width .08s}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:650;font-size:13px;background:var(--accent-soft);color:var(--accent)}
+.ok{color:var(--ok);font-weight:650}.bad{color:var(--bad);font-weight:650}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:10}
+.toast.show{opacity:1}
+ul.tight{margin:6px 0;padding-left:20px}
+.wc{font-size:13px;color:var(--muted);margin-top:6px}
+.prewrap{white-space:pre-wrap;background:#fafbfd;border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.item{border-top:1px solid var(--line);padding:14px 0}
+audio{width:100%;max-width:420px;margin-top:6px}
+@media print{header{display:none}.row{display:none}}
+
+
+#proctor{position:fixed;right:16px;bottom:16px;width:200px;background:#111;border-radius:10px;overflow:hidden;z-index:8;box-shadow:0 4px 18px rgba(0,0,0,.25);display:none}
+#proctor video{width:100%;display:block;transform:scaleX(-1);background:#000}
+#proctor .ps{font-size:12px;color:#fff;padding:5px 8px;background:#1d7a46}
+#proctor .ps.bad{background:var(--bad)}#proctor .ps.wait{background:#444}
+.overlay{position:fixed;inset:0;background:rgba(20,24,33,.78);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.overlay .box{background:#fff;border-radius:12px;padding:24px 28px;max-width:460px;width:100%}
+.overlay .box h2{margin-bottom:8px}
+table.checks td:first-child{width:190px;font-weight:600}
+.photo img{width:260px;max-width:100%;border-radius:8px;border:1px solid var(--line);display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><img id="logoImg" alt="" style="display:none"><span id="brand">English Proficiency Assessment</span></div>
+    <div class="meta"><span id="secLabel"></span><span id="timer">--:--</span></div>
+  </div>
+  <div class="progress"><div id="prog"></div></div>
+</header>
+<main id="app"></main>
+<div id="proctor"><video id="camVideo" muted playsinline autoplay></video><div class="ps wait" id="pStatus">Camera starting…</div></div>
+<div class="overlay" id="overlay"><div class="box"><h2></h2><p></p><div class="row"><button></button></div></div></div>
+<div class="overlay" id="modal"><div class="box"><p></p><div class="row"><button id="mYes">Yes, submit</button><button class="secondary" id="mNo">Go back</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   CONFIGURATION: edit these values before hosting
+   ===================================================================== */
+const CONFIG = {
+  testName: "English Proficiency Assessment (Advanced)",
+  organisation: "L Angelo",         // company name, shown on the start and thank-you pages
+  logo: "data:image/jpeg;base64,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",               // company logo (embedded image); set to "" to hide it
+  // Paste your Google Apps Script web app URL here (it ends with /exec). See the setup steps in google-apps-script.gs
+  googleScriptUrl: "https://script.google.com/macros/s/AKfycbxGkkbpPVJEC9aXJdLXssUOP07y-E3iC06KetebBI3AH2ZmJcS0ccsNdsVz_qNjvSLhhA/exec",
+  recognitionLang: "en-IN",         // speech-recognition accent: en-IN, en-US, en-GB ...
+  ttsVoicePreference: ["en-GB", "en-US", "en-IN"],
+  maxListeningPlays: 2,
+  proctoring: {
+    requireFullscreen: true,        // test runs in full screen; leaving it is recorded
+    blockMultipleScreens: true,     // candidates with a second monitor can't start
+    snapshotEverySeconds: 60,       // routine camera snapshot interval (extra snapshots are taken on every warning)
+    maxSnapshots: 90
+  }
+};
+
+/* =====================================================================
+   TEST CONTENT (the answer key lives only in the Google Apps Script)
+   ===================================================================== */
+const SECTIONS = [
+{
+  id: "grammar", type: "mcq", title: "Grammar & Sentence Correction", time: 600, weight: 0.20,
+  short: "Choose the option that makes each sentence grammatically correct.",
+  instructions: ["14 questions, 10 minutes.", "Some questions ask you to find the error in a sentence.", "Unanswered questions score zero, so answer every question."],
+  questions: [
+    {q:"Hardly ______ the call when the system crashed.", opts:["I had answered","had I answered","I answered","did I answered"]},
+    {q:"Neither the team leader nor the agents ______ aware of the policy change.", opts:["was","were","is","has been"]},
+    {q:"If the customer ______ his account number earlier, we could have resolved the issue faster.", opts:["provided","had provided","would provide","has provided"]},
+    {q:"The report, along with the call logs, ______ submitted yesterday.", opts:["were","was","have been","are"]},
+    {q:"She insisted that he ______ the refund request immediately.", opts:["processes","processed","process","will process"]},
+    {q:"By the time the supervisor arrives, we ______ all the pending tickets.", opts:["will resolve","have resolved","resolved","will have resolved"]},
+    {q:"I'd rather you ______ the customer's details on a public channel.", opts:["didn't share","don't share","not share","won't share"]},
+    {q:"Not only ______ late, but he also forgot the documents.", opts:["he was","was he","he is","he were"]},
+    {q:"Find the part with the error: \"The number of complaints / have increased sharply / since the new policy / was introduced.\"", opts:["The number of complaints","have increased sharply","since the new policy","was introduced"]},
+    {q:"It's high time we ______ our response templates.", opts:["update","will update","updated","are updating"]},
+    {q:"Choose the correct sentence.", opts:["Despite of the delay, the customer remained calm.","In spite the delay, the customer remained calm.","Despite the delay, the customer remained calm.","Although the delay, the customer remained calm."]},
+    {q:"The agent, ______ shift had already ended, stayed back to resolve the escalation.", opts:["who","whose","whom","which"]},
+    {q:"Had the system been updated on time, the outage ______.", opts:["would not occur","will not have occurred","would not have occurred","did not occur"]},
+    {q:"Choose the correct reported-speech sentence.", opts:["The supervisor asked me what time did the customer call.","The supervisor asked me what time the customer had called.","The supervisor asked me what time had the customer called.","The supervisor asked me that what time the customer called."]}
+  ]
+},
+{
+  id: "vocab", type: "mcq", title: "Vocabulary & Usage", time: 360, weight: 0.15,
+  short: "Choose the best word or meaning for each question.",
+  instructions: ["11 questions, 6 minutes.", "Questions cover word meaning, usage, idioms and spelling."],
+  questions: [
+    {q:"The agent tried to ______ the angry customer with a sincere apology and a quick fix.", opts:["aggravate","placate","implicate","deprecate"]},
+    {q:"The new workflow is designed to ______ delays caused by manual data entry.", opts:["militate","migrate","mitigate","motivate"]},
+    {q:"Which is closest in meaning to \"ambiguous\"?", opts:["Open to more than one interpretation","Extremely ambitious","Clearly stated","Openly hostile"]},
+    {q:"Which is the opposite of \"meticulous\"?", opts:["Thorough","Careless","Precise","Diligent"]},
+    {q:"Her explanation was so ______ that even new hires understood it immediately.", opts:["convoluted","verbose","cryptic","lucid"]},
+    {q:"The revised policy will ______ all customers who signed up after January.", opts:["effect","affect","afflict","infect"]},
+    {q:"\"To go the extra mile\" means to:", opts:["travel a long distance for work","make more effort than is expected","take a longer route to avoid a problem","delay a decision"]},
+    {q:"In customer support, to \"escalate\" a ticket means to:", opts:["close it without a resolution","pass it to a higher level of authority","lower its priority","transfer it to another customer"]},
+    {q:"The company issued an ______ apology, admitting full responsibility for the outage.", opts:["grudging","perfunctory","unequivocal","tentative"]},
+    {q:"Which word means \"a statement accepted as true without needing proof\"?", opts:["Axiom","Anecdote","Paradox","Hypothesis"]},
+    {q:"Choose the correctly spelt word.", opts:["Acommodate","Accommodate","Accomodate","Acomodate"]}
+  ]
+},
+{
+  id: "reading", type: "mcq", title: "Reading Comprehension", time: 540, weight: 0.20,
+  short: "Read the passage and answer the questions. You may scroll back to the passage at any time.",
+  instructions: ["1 passage, 6 questions, 9 minutes.", "Some questions ask what the author implies, not just what is stated."],
+  passage: [
+    "For years, contact centres measured success primarily by average handle time (AHT): the shorter the call, the more efficient the agent. The logic seemed sound, since faster calls meant more customers served per hour and lower costs. Yet many organisations discovered that the metric was quietly undermining the very thing it was meant to improve. Agents under pressure to keep calls short often rushed to close conversations before an issue was fully understood. Customers then called back, sometimes repeatedly, and each repeat contact added cost and eroded satisfaction.",
+    "This realisation has pushed many companies toward first-contact resolution (FCR) as a guiding measure. FCR asks a simpler but more demanding question: was the customer's problem solved the first time they reached out? Studies across the industry have repeatedly linked higher FCR with stronger customer loyalty and, perhaps counter-intuitively, with lower overall operating costs, since fewer repeat contacts reach the queue.",
+    "Shifting to FCR is not without complications. It is harder to measure accurately, because a customer who does not call back may have given up rather than been satisfied. It also demands more from agents: broader product knowledge, the authority to make decisions without constant escalation, and the confidence to ask probing questions instead of following a script. Companies that adopt FCR without investing in training and empowerment frequently see little improvement. The metric, in other words, is only as good as the support system behind it."
+  ],
+  questions: [
+    {q:"What is the main purpose of the passage?", opts:["To argue that AHT should be abolished in every contact centre","To explain why many companies moved from AHT to FCR, and what that shift demands","To describe a step-by-step training programme for new agents","To prove that FCR always reduces operating costs"]},
+    {q:"According to the passage, how could AHT undermine performance?", opts:["It encouraged agents to rush, which led to repeat contacts","It made agents spend too long on each call","Customers disliked being asked to rate calls","It was too expensive to measure"]},
+    {q:"As used in the first paragraph, \"eroded\" most nearly means:", opts:["gradually wore away","suddenly increased","publicly exposed","accurately measured"]},
+    {q:"Why is FCR difficult to measure accurately?", opts:["Agents often misreport their results","A customer who doesn't call back may have given up rather than been satisfied","Customers rarely remember their first call","Most systems cannot record call duration"]},
+    {q:"Which statement would the author most likely agree with?", opts:["Adopting FCR guarantees better service on its own","A metric is useful only if agents are trained and empowered to act on it","AHT remains the most reliable single measure of quality","Agents should follow scripts strictly to improve FCR"]},
+    {q:"The phrase \"perhaps counter-intuitively\" suggests that:", opts:["the research on FCR is unreliable","one might expect more thorough calls to raise costs, yet overall costs fall","customers prefer shorter calls","the author disagrees with the research"]}
+  ]
+},
+{
+  id: "listening", type: "listening", title: "Listening Comprehension", time: 420, weight: 0.20,
+  short: "Play the customer's voicemail and answer the questions. Read the questions before you press play.",
+  instructions: ["1 audio clip, 7 questions, 7 minutes.", "You can play the audio a maximum of 2 times. There is no transcript.", "Use headphones and turn your volume up before you start."],
+  script: [
+    "Hi, this is Meera Pillai calling about order number four, seven, two, nine, one.",
+    "I placed it on the twelfth, and I was promised delivery within five working days, but it's now been nine days.",
+    "Yesterday I got an email saying the order had been delivered, but nothing arrived. I've checked with my neighbours and with the building security as well.",
+    "To be honest, this is the second time this has happened with your company.",
+    "I don't want a replacement this time. I'd prefer a full refund to my original card.",
+    "Also, I'd appreciate it if someone could call me back before six this evening, since I'll be travelling after that. Thank you."
+  ],
+  questions: [
+    {q:"What is the customer's order number?", opts:["47291","47219","42791","47921"]},
+    {q:"How many days has it been since she placed the order?", opts:["Five","Seven","Nine","Twelve"]},
+    {q:"What resolution does the customer want?", opts:["A replacement product","A full refund to her original card","Store credit for a future order","Redelivery by express courier"]},
+    {q:"What has the customer already done?", opts:["Checked with her neighbours and building security","Contacted the courier company directly","Filed a complaint with the consumer forum","Visited the nearest store"]},
+    {q:"When does she want a callback?", opts:["Before 6 pm today","After 6 pm today","Tomorrow morning","She does not want a callback"]},
+    {q:"Why is this situation especially frustrating for her?", opts:["It is the second time this has happened with the company","She was charged twice for the order","The product arrived damaged","She had already spoken to an agent who was rude"]},
+    {q:"Which best describes the customer's tone?", opts:["Frustrated but composed","Abusive and threatening","Cheerful and relaxed","Confused about what she ordered"]}
+  ]
+},
+{
+  id: "speaking", type: "speaking", title: "Speaking", weight: 0.25,
+  short: "Your answers are recorded. Recording starts automatically after the beep and you get one attempt per item.",
+  instructions: [
+    "Part A: read 4 sentences aloud.",
+    "Part B: listen to 4 sentences and repeat each one exactly. The text is not shown.",
+    "Part C: listen to a short announcement and summarise it in your own words.",
+    "Part D: answer 2 open questions.",
+    "Part E: respond to an upset customer in a role-play.",
+    "About 10 minutes in total. Speak clearly at a natural pace and keep talking until the timer ends or you have finished."
+  ],
+  items: [
+    {kind:"read", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:8, rec:15,
+     text:"We sincerely apologise for the inconvenience caused by the unscheduled maintenance on Thursday afternoon."},
+    {kind:"read", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:8, rec:15,
+     text:"Your refund has been authorised and should reflect in your account within three to five working days."},
+    {kind:"read", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:8, rec:15,
+     text:"The specific statistics suggest that thoroughly prepared agents resolve queries significantly faster."},
+    {kind:"read", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:8, rec:15,
+     text:"Unfortunately, the warranty doesn't cover accidental damage, although an extended protection plan is available."},
+    {kind:"repeat", part:"Part B · Listen and repeat", title:"Listen, then repeat", instr:"The sentence plays once. Repeat it exactly after the beep.", rec:10,
+     text:"Could you please confirm the last four digits of your registered mobile number?"},
+    {kind:"repeat", part:"Part B · Listen and repeat", title:"Listen, then repeat", instr:"The sentence plays once. Repeat it exactly after the beep.", rec:10,
+     text:"I completely understand your frustration, and I'll make sure this gets resolved today."},
+    {kind:"repeat", part:"Part B · Listen and repeat", title:"Listen, then repeat", instr:"The sentence plays once. Repeat it exactly after the beep.", rec:10,
+     text:"The technician will arrive between ten and twelve, weather permitting."},
+    {kind:"repeat", part:"Part B · Listen and repeat", title:"Listen, then repeat", instr:"The sentence plays once. Repeat it exactly after the beep.", rec:12,
+     text:"Before we proceed, I'm required to inform you that this call may be recorded for quality purposes."},
+    {kind:"retell", part:"Part C · Listen and summarise", title:"Summarise the announcement", instr:"The announcement plays once. After 15 seconds to prepare, summarise the key points in your own words.", prep:15, rec:45,
+     text:"Starting next month, customers on the basic plan will be able to raise support tickets through the mobile app instead of only by email. Tickets marked urgent will be answered within four hours, while all others will receive a response within one working day. However, phone support will remain available only to premium customers."},
+    {kind:"free", part:"Part D · Open question", title:"Give your opinion", instr:"Prepare for 20 seconds, then speak for up to 60 seconds.", prep:20, rec:60,
+     text:"Some people believe customer service will be handled almost entirely by AI within the next ten years. Do you agree or disagree? Give reasons and an example."},
+    {kind:"free", part:"Part D · Open question", title:"Describe an experience", instr:"Prepare for 20 seconds, then speak for up to 60 seconds.", prep:20, rec:60,
+     text:"Describe a time you had to explain something complicated to someone who didn't understand it at first. What did you do to make sure they understood?"},
+    {kind:"roleplay", part:"Part E · Role-play", title:"Handle the customer", instr:"You are a support agent. Prepare for 30 seconds, then respond for up to 75 seconds exactly as you would on a live call.", prep:30, rec:75,
+     text:"Customer: \"I've been charged twice for the same subscription, and this is the third time I'm calling about it. Nobody has fixed it. If it isn't sorted today, I'm cancelling my account.\""}
+  ]
+},
+{
+  id: "writing", type: "writing", title: "Written Communication", time: 720, weight: 0,
+  short: "Write a reply to the customer email below.",
+  instructions: ["1 task, 12 minutes.", "Write 120 to 200 words.", "Pasting text is disabled.", "A reviewer marks this task by hand."],
+  minWords: 120, maxWords: 200,
+  prompt: "A customer has emailed: \"I was charged ₹2,499 for a premium plan that I cancelled last month. I have the cancellation confirmation email. This is unacceptable. I want my money back and an explanation.\"",
+  tasks: ["Apologise appropriately without sounding scripted.", "Explain clearly what happens next.", "Give a realistic timeline.", "Keep a professional, empathetic tone, and don't promise anything you can't guarantee."]
+}
+];
+
+/* =====================================================================
+   APP
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const fmt = s => { s = Math.max(0, s|0); return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0"); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function shuffle(a){ a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3500); }
+
+const state = { candidate:{}, startedAt:null, finishedAt:null, answers:{}, speaking:[], writing:"", sectionLog:{}, idx:0, inTest:false, srFailed:false, listeningPlays:0 };
+let micStream = null, audioCtx = null, voice = null, timerInt = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+/* ---------- header & timer ---------- */
+function setHeader(label, frac){ $("#secLabel").textContent = label; $("#prog").style.width = (frac*100) + "%"; }
+function stopTimer(){ clearInterval(timerInt); timerInt = null; }
+function startTimer(sec, onExpire){
+  stopTimer(); let left = sec; const el = $("#timer");
+  const tick = () => { el.textContent = fmt(left); el.classList.toggle("low", left <= 60);
+    if (left <= 0){ stopTimer(); onExpire(); return; } left--; };
+  tick(); timerInt = setInterval(tick, 1000);
+}
+
+/* ---------- dialogs (custom, so they don't count as leaving the window) ---------- */
+function showOverlay(title, msg, btn, onClick){ const o=$("#overlay"); o.querySelector("h2").textContent=title; o.querySelector("p").textContent=msg; const b=o.querySelector("button"); b.textContent=btn; b.onclick=onClick; o.style.display="flex"; }
+function hideOverlay(){ $("#overlay").style.display = "none"; }
+function ask(msg){ return new Promise(res => { const m=$("#modal"); m.querySelector("p").textContent=msg; m.style.display="flex";
+  $("#mYes").onclick=()=>{ m.style.display="none"; res(true); }; $("#mNo").onclick=()=>{ m.style.display="none"; res(false); }; }); }
+
+/* =====================================================================
+   PROCTORING
+   ===================================================================== */
+const MP_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const P = { stream:null, running:false, aiReady:false, aiError:null, face:null, obj:null, faceCount:null,
+  events:[], counts:{}, snapshots:[], photo:null, focusLost:0, awayMs:0, awaySince:0, fsExits:0, pasteAttempts:0,
+  ext:[], multiScreen:null, section:"Start", silent:false, lastLoud:0,
+  typing:{ keys:0, deletes:0, bulkInserts:0, bulkChars:0, maxBurst:0, flags:[], firstKey:null } };
+const cond = {}, lastSnap = {};
+const elapsed = () => state.startedAt ? Math.round((Date.now()-state.startedAt)/1000) : 0;
+function logEvent(type, label, extra){ const e = Object.assign({type, label, at:elapsed(), section:P.section}, extra||{}); P.events.push(e); P.counts[type]=(P.counts[type]||0)+1; return e; }
+function grab(w, h, q){ const v=$("#camVideo"); if (!v || v.readyState < 2) return null; const c=document.createElement("canvas"); c.width=w; c.height=h; c.getContext("2d").drawImage(v,0,0,w,h); return c.toDataURL("image/jpeg", q); }
+function snap(reason, force){
+  if (!force && P.snapshots.length >= CONFIG.proctoring.maxSnapshots) return;
+  const now = Date.now(); if (!force && lastSnap[reason] && now - lastSnap[reason] < 20000) return;
+  const data = grab(320, 240, 0.6); if (!data) return; lastSnap[reason] = now;
+  P.snapshots.push({ t:elapsed(), reason, section:P.section, data });
+}
+const WARN = { noFace:"Keep your face visible to the camera.", multiFace:"Only you should be visible on camera.", multiPerson:"Only you should be in the room during the test.",
+  lookAway:"Please keep looking at the screen.", phone:"Put your phone away. Phones aren't allowed during the test.", device:"Other devices aren't allowed during the test.",
+  book:"Books and notes aren't allowed during the test.", voice:"Please don't talk during this section.", multiScreen:"Disconnect any extra screens." };
+function condition(type, active, label, minMs){
+  const c = cond[type] || (cond[type] = {on:false, since:0, ev:null}); const now = Date.now();
+  if (active){
+    if (!c.on){ c.on = true; c.since = now; c.ev = null; }
+    else if (!c.ev && now - c.since >= minMs){ c.ev = logEvent(type, label); snap(type); toast(WARN[type] || label); }
+  } else if (c.on){ if (c.ev) c.ev.duration = Math.round((now - c.since)/1000); c.on = false; }
+}
+async function loadAI(){
+  try {
+    const m = await import(MP_BASE + "/vision_bundle.mjs");
+    const fs = await m.FilesetResolver.forVisionTasks(MP_BASE + "/wasm");
+    P.face = await m.FaceDetector.createFromOptions(fs, { baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite", delegate:"CPU" }, runningMode:"VIDEO", minDetectionConfidence:0.5 });
+    P.obj = await m.ObjectDetector.createFromOptions(fs, { baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite", delegate:"CPU" }, runningMode:"VIDEO", scoreThreshold:0.45, categoryAllowlist:["cell phone","person","laptop","book"] });
+    P.aiReady = true;
+  } catch(e){ P.aiError = String(e && e.message || e); }
+}
+loadAI();
+let lastObj = 0, lastTs = 0;
+function detectLoop(){
+  if (!P.running) return;
+  const v = $("#camVideo");
+  try {
+    if (P.aiReady && v.readyState >= 2){
+      let now = performance.now(); if (now <= lastTs) now = lastTs + 1; lastTs = now;
+      const f = P.face.detectForVideo(v, now).detections || [];
+      P.faceCount = f.length;
+      let away = false;
+      if (f.length === 1 && f[0].keypoints && f[0].keypoints.length >= 3){
+        const [re, le, nose] = f[0].keypoints; const mid = (re.x+le.x)/2, d = Math.abs(re.x-le.x) || 0.001;
+        away = Math.abs((nose.x-mid)/d) > 0.6;
+      }
+      if (state.inTest){
+        condition("noFace", f.length === 0, "No face visible", 4000);
+        condition("multiFace", f.length > 1, "More than one face visible", 2000);
+        condition("lookAway", away, "Looking away from the screen", 5000);
+      }
+      if (now - lastObj > 2500){
+        lastObj = now; lastTs = now + 1;
+        const cats = (P.obj.detectForVideo(v, now + 1).detections || []).map(d => d.categories[0].categoryName);
+        if (state.inTest){
+          condition("phone", cats.includes("cell phone"), "Mobile phone visible", 1000);
+          condition("device", cats.includes("laptop"), "Another laptop visible", 1000);
+          condition("book", cats.includes("book"), "Book or notes visible", 2000);
+          condition("multiPerson", cats.filter(c => c === "person").length > 1, "Another person visible", 1000);
+        }
+      }
+    }
+    if ("isExtended" in screen){ P.multiScreen = screen.isExtended; if (state.inTest) condition("multiScreen", screen.isExtended, "A second screen was connected", 0); }
+    if (state.inTest) condition("voice", P.silent && Date.now() - P.lastLoud < 3000, "Talking or other voices during a silent section", 6000);
+  } catch(e){}
+  const ps = $("#pStatus");
+  if (!P.aiReady){ ps.className = "ps"; ps.textContent = "● Camera on"; }
+  else if (P.faceCount === 1){ ps.className = "ps"; ps.textContent = "● Face visible"; }
+  else { ps.className = "ps bad"; ps.textContent = P.faceCount === 0 ? "No face visible" : "More than one face"; }
+  if (!state.inTest && window.__onTick) window.__onTick();
+  setTimeout(detectLoop, 1000);
+}
+function startVoiceMonitor(){
+  try {
+    const c = ctx(), src = c.createMediaStreamSource(micStream), an = c.createAnalyser(); an.fftSize = 1024; src.connect(an);
+    const buf = new Float32Array(an.fftSize); clearInterval(P.voiceTimer);
+    P.voiceTimer = setInterval(() => { an.getFloatTimeDomainData(buf); let s=0; for (const x of buf) s += x*x; if (Math.sqrt(s/buf.length) > 0.05) P.lastLoud = Date.now(); }, 200);
+  } catch(e){}
+}
+async function startCamera(){
+  const s = await navigator.mediaDevices.getUserMedia({ audio:{echoCancellation:true, noiseSuppression:true}, video:{width:{ideal:640}, height:{ideal:480}, facingMode:"user"} });
+  P.stream = s; micStream = new MediaStream(s.getAudioTracks());
+  const v = $("#camVideo"); v.srcObject = new MediaStream(s.getVideoTracks()); await v.play().catch(()=>{});
+  $("#proctor").style.display = "block";
+  s.getTracks().forEach(t => t.onended = () => {
+    if (!state.inTest) return;
+    const what = t.kind === "video" ? "camera" : "microphone";
+    logEvent("camera", `The ${what} was turned off`);
+    showOverlay(`Your ${what} stopped`, "The test can't continue without it. Turn it back on to continue. The time it was off is recorded.", "Turn it back on",
+      async () => { try { await startCamera(); hideOverlay(); } catch(e){ toast("Couldn't access the camera or microphone. Check your browser permissions."); } });
+  });
+  startVoiceMonitor();
+  if (!P.running){ P.running = true; detectLoop(); }
+  if (!P.snapTimer) P.snapTimer = setInterval(() => { if (state.inTest) snap("routine"); }, CONFIG.proctoring.snapshotEverySeconds*1000);
+}
+function stopCamera(){ P.running = false; clearInterval(P.snapTimer); clearInterval(P.voiceTimer); if (P.stream) P.stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); $("#proctor").style.display = "none"; }
+
+/* ---------- window, full screen, keyboard, extensions ---------- */
+window.addEventListener("blur", () => { if (!state.inTest || P.awaySince) return; P.awaySince = Date.now(); P.focusLost++; P.lastFocusEv = logEvent("focus", "Left the test window"); });
+window.addEventListener("focus", () => {
+  if (!P.awaySince) return; const d = Date.now() - P.awaySince; P.awayMs += d; P.awaySince = 0;
+  if (P.lastFocusEv) P.lastFocusEv.duration = Math.round(d/1000);
+  if (state.inTest){ snap("focus"); toast(`You left the test window (${P.focusLost}). This is recorded.`); }
+});
+document.addEventListener("visibilitychange", () => { if (state.inTest && document.hidden && !P.awaySince){ P.awaySince = Date.now(); P.focusLost++; P.lastFocusEv = logEvent("focus", "Switched tab or minimised the browser"); } });
+document.addEventListener("fullscreenchange", () => {
+  if (!state.inTest || !CONFIG.proctoring.requireFullscreen) return;
+  if (!document.fullscreenElement){
+    P.fsExits++; P.fsEv = logEvent("fullscreen", "Exited full screen"); P.fsSince = Date.now(); snap("fullscreen");
+    showOverlay("You left full screen", "This test must be taken in full screen. Leaving it is recorded.", "Return to full screen",
+      () => document.documentElement.requestFullscreen().catch(() => toast("Press F11 or allow full screen to continue.")));
+  } else { hideOverlay(); if (P.fsEv) P.fsEv.duration = Math.round((Date.now()-P.fsSince)/1000); }
+});
+document.addEventListener("keydown", e => {
+  if (!state.inTest) return;
+  const k = (e.key || "").toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if ((mod && ["c","v","x","a","p","s","u","f","t","n"].includes(k)) || ["f12","printscreen","contextmenu"].includes(k) || (mod && e.shiftKey && ["i","j","c"].includes(k))){
+    e.preventDefault(); logEvent("shortcut", `Blocked shortcut: ${e.ctrlKey?"Ctrl+":""}${e.metaKey?"Cmd+":""}${e.shiftKey?"Shift+":""}${e.key}`);
+  }
+}, true);
+document.addEventListener("contextmenu", e => { if (state.inTest) e.preventDefault(); });
+["copy","cut"].forEach(t => document.addEventListener(t, e => { if (state.inTest) e.preventDefault(); }));
+document.addEventListener("paste", e => { if (state.inTest){ e.preventDefault(); P.pasteAttempts++; logEvent("paste", "Tried to paste text"); toast("Pasting is disabled."); } }, true);
+new MutationObserver(ms => {
+  if (!state.inTest) return;
+  for (const m of ms) for (const n of m.addedNodes){
+    if (n.nodeType !== 1 || !document.body.contains(n)) continue;
+    if (n.closest("#app,header,#toast,#overlay,#modal,#proctor")) continue;
+    if (["SCRIPT","STYLE","LINK"].includes(n.tagName)) continue;
+    const name = n.tagName.toLowerCase() + (n.id ? "#"+n.id : "") + (n.className && typeof n.className === "string" ? "."+n.className.split(" ")[0] : "");
+    if (!P.ext.includes(name)){ P.ext.push(name); logEvent("extension", `Something was added to the page that isn't part of the test (possible browser extension): ${name}`); }
+  }
+}).observe(document.documentElement, { childList:true, subtree:true });
+
+/* ---------- audio helpers ---------- */
+function ctx(){ audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)(); if (audioCtx.state==="suspended") audioCtx.resume(); return audioCtx; }
+function beep(){ try{ const c=ctx(), o=c.createOscillator(), g=c.createGain(); o.frequency.value=880; g.gain.value=0.15; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime+0.25); }catch(e){} }
+function startMeter(el){
+  if (!micStream || !el) return ()=>{};
+  const c=ctx(), src=c.createMediaStreamSource(micStream), an=c.createAnalyser(); an.fftSize=512; src.connect(an);
+  const buf=new Uint8Array(an.fftSize); let on=true;
+  (function loop(){ if(!on) return; an.getByteTimeDomainData(buf); let m=0; for (const v of buf) m=Math.max(m,Math.abs(v-128));
+    el.style.width=Math.min(100, m/128*250)+"%"; requestAnimationFrame(loop); })();
+  return ()=>{ on=false; el.style.width="0"; try{src.disconnect();}catch(e){} };
+}
+function pickVoice(){
+  const vs = speechSynthesis.getVoices();
+  for (const p of CONFIG.ttsVoicePreference){ const v = vs.find(v => v.lang && v.lang.replace("_","-").toLowerCase().startsWith(p.toLowerCase())); if (v){ voice=v; return; } }
+  voice = vs.find(v => /^en/i.test(v.lang)) || null;
+}
+if ("speechSynthesis" in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speakSequence(sentences, rate=1){
+  return new Promise(res => {
+    if (!("speechSynthesis" in window)) return res();
+    speechSynthesis.cancel(); let i=0;
+    const next = () => { if (i >= sentences.length) return res();
+      const u = new SpeechSynthesisUtterance(sentences[i++]); if (voice){ u.voice=voice; u.lang=voice.lang; } else u.lang="en-GB";
+      u.rate=rate; u.onend=next; u.onerror=next; speechSynthesis.speak(u); };
+    next();
+  });
+}
+function countdown(sec, onTick, earlyBtn){
+  return new Promise(res => { let left=sec, done=false; onTick(left);
+    const finish = () => { if(done) return; done=true; clearInterval(iv); res(sec-left); };
+    const iv = setInterval(() => { left--; onTick(left); if (left<=0) finish(); }, 1000);
+    if (earlyBtn) earlyBtn.onclick = finish; });
+}
+function startRecognition(){
+  if (!SR || state.srFailed) return null;
+  const finals=[]; let active=true, r=null, endResolve=null, fatal=false;
+  const make = () => {
+    r = new SR(); r.lang=CONFIG.recognitionLang; r.continuous=true; r.interimResults=true; r._interim="";
+    r.onresult = e => { let interim=""; for (let i=e.resultIndex;i<e.results.length;i++){ const x=e.results[i]; if (x.isFinal) finals.push(x[0].transcript); else interim+=x[0].transcript; } r._interim=interim; };
+    r.onerror = e => { if (["not-allowed","service-not-allowed","network","audio-capture"].includes(e.error)){ fatal=true; active=false; state.srFailed=true; } };
+    r.onend = () => { if (r._interim){ finals.push(r._interim); r._interim=""; } if (active){ try{ make(); }catch(e){} } else if (endResolve) endResolve(); };
+    try{ r.start(); }catch(e){}
+  };
+  make();
+  return { stop: () => new Promise(res => { active=false; endResolve=res; try{ r.stop(); }catch(e){ res(); } setTimeout(res, 2500); })
+                     .then(() => fatal ? null : finals.join(" ").replace(/\s+/g," ").trim()) };
+}
+async function recordItem(seconds, earlyBtn, onTick){
+  const chunks=[]; let mr;
+  try { mr = new MediaRecorder(micStream, {audioBitsPerSecond:32000}); } catch(e){ try { mr = new MediaRecorder(micStream); } catch(e2){ mr = null; } }
+  if (mr){ mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); }; mr.start(); }
+  const rec = startRecognition(); const t0 = Date.now();
+  await countdown(seconds, onTick, earlyBtn);
+  const duration = (Date.now()-t0)/1000;
+  if (mr){ const stopped = new Promise(r => mr.onstop = r); mr.stop(); await stopped; }
+  const transcript = rec ? await rec.stop() : null;
+  return { blob: mr ? new Blob(chunks, {type: mr.mimeType || "audio/webm"}) : null, duration, transcript };
+}
+
+/* ---------- start screen ---------- */
+function speakingMinutes(sec){ return Math.ceil(sec.items.reduce((t,i)=>t+(i.prep||0)+i.rec+(i.kind==="repeat"?6:i.kind==="retell"?20:0)+3,0)/60); }
+function renderStart(){
+  setHeader("", 0);
+  const rows = SECTIONS.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.title)}</td><td>${s.type==="speaking" ? "about "+speakingMinutes(s) : Math.round(s.time/60)} min</td></tr>`).join("");
+  $("#app").innerHTML = `
+  ${CONFIG.googleScriptUrl ? "" : `<div class="card notice"><b>This test isn't ready yet.</b> The administrator needs to add the Google Sheets link (googleScriptUrl) in the page settings.</div>`}
+  <div class="card">
+    ${CONFIG.logo ? `<img class="logo-big" src="${CONFIG.logo}" alt="${esc(CONFIG.organisation)}">` : ""}
+    <h1>${esc(CONFIG.testName)}</h1>
+    ${CONFIG.organisation && !CONFIG.logo ? `<p class="muted">${esc(CONFIG.organisation)}</p>` : ""}
+    <p>This assessment checks your English for professional, customer-facing work. It takes about 55 minutes and must be completed in one sitting.</p>
+    <table><tr><th>#</th><th>Section</th><th>Time</th></tr>${rows}</table>
+    <h3>Rules</h3>
+    <ul class="tight">
+      <li>Use Google Chrome or Microsoft Edge on a laptop or desktop, with a webcam and a headset.</li>
+      <li>Sit alone in a quiet, well-lit room. Keep your face visible to the camera the whole time.</li>
+      <li>The test runs in full screen. Don't switch windows or tabs, or use other apps, phones, notes, translators or AI tools.</li>
+      <li>Your camera, microphone, screen activity and typing are monitored. Snapshots are taken during the test.</li>
+      <li>Every section is timed and submits automatically. You can't return to a section once you leave it.</li>
+      <li>Don't refresh or close the page. Doing so ends the test.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>1. Your details</h2>
+    <label class="field" for="cName">Full name (as on your ID) *</label><input type="text" id="cName" autocomplete="name">
+    <label class="field" for="cEmail">Email *</label><input type="email" id="cEmail" autocomplete="email">
+    <label class="field" for="cPhone">Phone number *</label><input type="tel" id="cPhone" autocomplete="tel" placeholder="e.g. +91 98765 43210">
+    <div class="wc" id="fieldHint"></div>
+  </div>
+  <div class="card">
+    <h2>2. System check</h2>
+    <p class="muted">Allow your camera and microphone. Your camera preview appears in the bottom-right corner.</p>
+    <div class="row" style="margin-top:6px"><button id="camBtn">Allow camera and microphone</button></div>
+    <table class="checks" style="margin-top:14px" id="checks"></table>
+    <h3>Microphone test</h3>
+    <div class="meter" style="margin-left:0"><div id="lvl"></div></div>
+    <div class="row" style="margin-top:8px">
+      <button class="secondary" id="testRec" disabled>Record 4-second test</button>
+      <button class="secondary" id="ttsTest">Play test sound</button>
+    </div>
+    <audio id="testAudio" controls style="display:none"></audio>
+    <div id="micStatus"></div>
+  </div>
+  <div class="card">
+    <h2>3. Identity photo</h2>
+    <p class="muted">Hold your government photo ID (Aadhaar, PAN, passport, driving licence or voter ID) next to your face, make sure both are clearly visible, and take a photo.</p>
+    <div class="row" style="margin-top:6px"><button class="secondary" id="photoBtn" disabled>Take photo</button></div>
+    <div class="photo" id="photoBox"></div>
+  </div>
+  <div class="card">
+    <label style="display:block;margin-bottom:8px"><input type="checkbox" id="agree1"> I agree to my camera, microphone, screen activity and typing being monitored and recorded during this test.</label>
+    <label style="display:block"><input type="checkbox" id="agree2"> I will complete this test alone, without help, notes, phones, translation tools or AI assistants such as ChatGPT.</label>
+    <div class="row"><button id="beginBtn" disabled>Start the test in full screen</button></div>
+  </div>`;
+
+  const phoneOk = () => { const d = $("#cPhone").value.replace(/\D/g,""); return d.length >= 10 && d.length <= 15; };
+  const emailOk = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("#cEmail").value.trim());
+  const row = (label, ok, text) => `<tr><td>${label}</td><td class="${ok===true?"ok":ok===false?"bad":"muted"}">${ok===true?"✓ ":ok===false?"✗ ":""}${text}</td></tr>`;
+  const faceOk = () => !P.aiReady || P.faceCount === 1;
+  const screensOk = () => !(CONFIG.proctoring.blockMultipleScreens && P.multiScreen === true);
+  const update = () => {
+    if (!$("#checks")) return;
+    $("#checks").innerHTML =
+      row("Camera & microphone", P.stream ? true : false, P.stream ? "Connected" : "Not allowed yet") +
+      row("Face detection", !P.stream ? null : P.aiReady ? P.faceCount === 1 : (P.aiError ? null : null),
+          !P.stream ? "Waiting for camera" : P.aiReady ? (P.faceCount === 1 ? "One face detected" : P.faceCount === 0 ? "No face detected. Sit facing the camera in good light." : "More than one face detected. You must be alone.")
+          : P.aiError ? "Automatic face detection couldn't load. Snapshots will still be taken." : "Loading…") +
+      row("Screens", P.multiScreen === null ? null : screensOk(), P.multiScreen === null ? "Couldn't check (use Chrome or Edge)" : P.multiScreen ? "More than one screen detected. Disconnect extra monitors to continue." : "Single screen") +
+      row("Speech scoring", SR ? true : null, SR ? "Available" : "Not available in this browser. Answers will still be recorded.");
+    const hint = [];
+    if ($("#cPhone").value && !phoneOk()) hint.push("Enter a valid phone number (10 to 15 digits).");
+    if ($("#cEmail").value && !emailOk()) hint.push("Enter a valid email address.");
+    $("#fieldHint").textContent = hint.join(" ");
+    $("#photoBtn").disabled = !(P.stream && faceOk());
+    $("#beginBtn").disabled = !(CONFIG.googleScriptUrl && $("#cName").value.trim() && emailOk() && phoneOk() && P.stream && P.photo && faceOk() && screensOk() && $("#agree1").checked && $("#agree2").checked);
+  };
+  window.__onTick = update;
+  ["cName","cEmail","cPhone"].forEach(id => $("#"+id).oninput = update);
+  $("#agree1").onchange = update; $("#agree2").onchange = update;
+  update();
+
+  const status = (html, good) => { $("#micStatus").innerHTML = `<div class="notice ${good?"good":""}">${html}</div>`; };
+  let stopLvl = null;
+  $("#camBtn").onclick = async () => {
+    try {
+      await startCamera();
+      $("#camBtn").textContent = "Camera and microphone allowed"; $("#camBtn").disabled = true; $("#testRec").disabled = false;
+      stopLvl = startMeter($("#lvl")); update();
+    } catch(e){
+      status("Camera or microphone access was blocked. Click the camera icon in the address bar, allow both, and try again. The page must be opened over HTTPS.", false);
+    }
+  };
+  $("#testRec").onclick = async () => {
+    const b = $("#testRec"); b.disabled = true;
+    const r = await recordItem(4, null, l => b.textContent = `Recording… ${l}`);
+    b.textContent = "Record 4-second test"; b.disabled = false;
+    if (r.blob){ const a=$("#testAudio"); a.src=URL.createObjectURL(r.blob); a.style.display="block"; a.play().catch(()=>{}); }
+    if (r.transcript !== null && SR) status(r.transcript ? `We heard: “${esc(r.transcript)}”. If that looks roughly right, you're ready.` : "We couldn't make out any words. Move closer to the microphone and try again.", !!r.transcript);
+    else if (SR && state.srFailed) status("Speech scoring couldn't connect (it needs an internet connection). Your answers will still be recorded.", false);
+  };
+  $("#ttsTest").onclick = () => speakSequence(["This is a test. If you can hear this clearly, your audio is working."]);
+  $("#photoBtn").onclick = () => {
+    const d = grab(480, 360, 0.82); if (!d) return toast("The camera isn't ready yet.");
+    P.photo = d; $("#photoBox").innerHTML = `<img src="${d}" alt="Your identity photo">`; $("#photoBtn").textContent = "Retake photo"; update();
+  };
+  $("#beginBtn").onclick = async () => {
+    if (stopLvl) stopLvl();
+    window.__onTick = null;
+    state.candidate = { name:$("#cName").value.trim(), email:$("#cEmail").value.trim(), phone:$("#cPhone").value.trim() };
+    if (CONFIG.proctoring.requireFullscreen){ try { await document.documentElement.requestFullscreen(); } catch(e){ } }
+    state.startedAt = new Date(); state.inTest = true;
+    if (CONFIG.proctoring.requireFullscreen && !document.fullscreenElement) logEvent("fullscreen", "Full screen couldn't be started");
+    snap("start", true);
+    window.onbeforeunload = e => { e.preventDefault(); e.returnValue = ""; };
+    goSection(0);
+  };
+}
+
+/* ---------- section flow ---------- */
+function goSection(i){
+  state.idx = i;
+  if (i >= SECTIONS.length) return finish();
+  renderIntro(SECTIONS[i]);
+}
+function renderIntro(sec){
+  stopTimer(); $("#timer").textContent = "--:--"; $("#timer").classList.remove("low");
+  P.section = sec.title + " (instructions)"; P.silent = false;
+  setHeader(`Section ${state.idx+1} of ${SECTIONS.length}`, state.idx/SECTIONS.length);
+  $("#app").innerHTML = `<div class="card">
+    <div class="muted">Section ${state.idx+1} of ${SECTIONS.length}</div>
+    <h1>${esc(sec.title)}</h1>
+    <ul class="tight">${sec.instructions.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+    <p class="muted">The timer starts when you press Begin.</p>
+    <div class="row"><button id="beginSec">Begin</button></div></div>`;
+  $("#beginSec").onclick = () => startSection(sec);
+  window.scrollTo(0,0);
+}
+function startSection(sec){
+  sec._done = false; P.section = sec.title; P.silent = (sec.type === "mcq" || sec.type === "writing");
+  state.sectionLog[sec.id] = { start: new Date() };
+  if (sec.type === "mcq" || sec.type === "listening") renderMCQ(sec);
+  else if (sec.type === "speaking") runSpeaking(sec);
+  else if (sec.type === "writing") renderWriting(sec);
+  window.scrollTo(0,0);
+}
+function endSection(sec, timedOut){
+  if (sec._done) return; sec._done = true;
+  stopTimer(); if ("speechSynthesis" in window) speechSynthesis.cancel();
+  $("#modal").style.display = "none";
+  state.sectionLog[sec.id].end = new Date(); state.sectionLog[sec.id].timedOut = !!timedOut;
+  if (timedOut) toast("Time is up. Your answers for this section were saved.");
+  goSection(state.idx + 1);
+}
+
+/* ---------- MCQ & listening ---------- */
+function renderMCQ(sec){
+  const order = sec.questions.map(q => shuffle(q.opts.map((_,i)=>i)));
+  const ans = state.answers[sec.id] = {};
+  let top = `<div class="card"><h2>${esc(sec.title)}</h2><p class="muted">${esc(sec.short)}</p>`;
+  if (sec.passage) top += `<div class="passage">${sec.passage.map(p=>`<p>${esc(p)}</p>`).join("")}</div>`;
+  if (sec.type === "listening") top += `<div class="row"><button id="playBtn">▶ Play audio (${CONFIG.maxListeningPlays} plays left)</button><span class="muted" id="playStatus"></span></div>`;
+  top += `</div>`;
+  const qs = sec.questions.map((q,qi) => `<div class="q"><div><span class="qnum">Q${qi+1}.</span>${esc(q.q)}</div>
+    ${order[qi].map(oi => `<label class="opt"><input type="radio" name="${sec.id}-${qi}" value="${oi}"><span>${esc(q.opts[oi])}</span></label>`).join("")}</div>`).join("");
+  $("#app").innerHTML = top + `<div class="card">${qs}<div class="row"><button id="submitSec">Submit section</button><span class="muted" id="answered"></span></div></div>`;
+
+  const updateCount = () => $("#answered").textContent = `${Object.keys(ans).length} of ${sec.questions.length} answered`;
+  updateCount();
+  $("#app").querySelectorAll("input[type=radio]").forEach(inp => inp.addEventListener("change", () => {
+    const qi = +inp.name.split("-")[1]; ans[qi] = +inp.value;
+    $("#app").querySelectorAll(`input[name="${inp.name}"]`).forEach(x => x.closest(".opt").classList.toggle("sel", x.checked));
+    updateCount();
+  }));
+  $("#submitSec").onclick = async () => {
+    const left = sec.questions.length - Object.keys(ans).length;
+    if (left && !(await ask(`You have ${left} unanswered question${left>1?"s":""}. Submit anyway? You can't come back to this section.`))) return;
+    endSection(sec, false);
+  };
+  if (sec.type === "listening"){
+    let plays = 0; const btn = $("#playBtn");
+    btn.onclick = async () => {
+      if (plays >= CONFIG.maxListeningPlays) return;
+      plays++; state.listeningPlays = plays; btn.disabled = true; $("#playStatus").textContent = "Playing…";
+      await speakSequence(sec.script, 1.05);
+      const left = CONFIG.maxListeningPlays - plays;
+      $("#playStatus").textContent = "";
+      btn.textContent = left ? `▶ Play again (${left} play${left>1?"s":""} left)` : "No plays left";
+      btn.disabled = left <= 0;
+    };
+  }
+  startTimer(sec.time, () => endSection(sec, true));
+}
+
+/* ---------- speaking ---------- */
+async function runSpeaking(sec){
+  state.speaking = [];
+  for (let i=0; i<sec.items.length; i++){
+    setHeader(`Section ${state.idx+1} of ${SECTIONS.length} · Speaking ${i+1}/${sec.items.length}`, (state.idx + i/sec.items.length)/SECTIONS.length);
+    state.speaking.push(await runSpeakingItem(sec.items[i], i, sec.items.length));
+  }
+  endSection(sec, false);
+}
+async function runSpeakingItem(it, i, n){
+  $("#app").innerHTML = `<div class="card">
+    <div class="muted">${esc(it.part)} · Item ${i+1} of ${n}</div>
+    <h2>${esc(it.title)}</h2><p class="muted">${esc(it.instr)}</p>
+    <div class="speak-stage">
+      <div class="speak-text" id="spText"></div>
+      <div class="status" id="spStatus"></div>
+      <div class="count" id="spCount"></div>
+      <div class="meter"><div id="spLvl"></div></div>
+      <div class="row" style="justify-content:center"><button class="secondary" id="spEarly" style="display:none">I've finished speaking</button></div>
+    </div></div>`;
+  window.scrollTo(0,0);
+  const textEl=$("#spText"), st=$("#spStatus"), cnt=$("#spCount"), tm=$("#timer");
+  const tick = l => { cnt.textContent = l; tm.textContent = fmt(l); tm.classList.toggle("low", l<=5); };
+  const hidden = it.kind === "repeat" || it.kind === "retell";
+  if (!hidden) textEl.innerHTML = esc(it.text);
+  if (hidden){
+    st.textContent = "Listen carefully…"; await sleep(1000);
+    const parts = it.text.match(/[^.!?]+[.!?]+/g) || [it.text];
+    await speakSequence(parts.map(s=>s.trim()), 1.0); await sleep(300);
+  }
+  if (it.prep){ st.textContent = "Preparation time"; await countdown(it.prep, tick); }
+  beep(); await sleep(250);
+  st.innerHTML = `<span class="rec-dot"></span>Recording. Speak now.`;
+  const early = $("#spEarly"); early.style.display = "";
+  const stopMeter = startMeter($("#spLvl"));
+  if (["free","roleplay"].includes(it.kind)) setTimeout(() => snap("speaking"), 8000);
+  const r = await recordItem(it.rec, early, tick);
+  stopMeter(); early.style.display = "none"; cnt.textContent = ""; st.textContent = "Saved";
+  await sleep(600);
+  return { kind:it.kind, part:it.part, prompt:it.text, transcript:r.transcript, blob:r.blob, duration:Math.round(r.duration), recSeconds:it.rec };
+}
+
+/* ---------- writing (with typing analysis) ---------- */
+function renderWriting(sec){
+  $("#app").innerHTML = `<div class="card"><h2>${esc(sec.title)}</h2><p class="muted">${esc(sec.short)}</p>
+    <div class="passage"><p>${esc(sec.prompt)}</p></div>
+    <h3>Your reply should:</h3><ul class="tight">${sec.tasks.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+    <label class="field" for="wr">Your reply (${sec.minWords}–${sec.maxWords} words)</label>
+    <textarea id="wr" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" data-lt-active="false"></textarea>
+    <div class="wc" id="wc">0 words</div>
+    <div class="row"><button id="submitW">Submit and finish</button></div></div>`;
+  const ta = $("#wr"), T = P.typing, times = [];
+  ta.addEventListener("keydown", e => {
+    if (e.key === "Backspace" || e.key === "Delete") T.deletes++;
+    if (e.key.length === 1 || e.key === "Enter"){
+      T.keys++; const now = Date.now(); if (!T.firstKey) T.firstKey = now;
+      times.push(now); while (times.length && now - times[0] > 5000) times.shift();
+      T.maxBurst = Math.max(T.maxBurst, times.length);
+    }
+  });
+  ta.addEventListener("beforeinput", e => {
+    const t = e.inputType || "";
+    if (t.startsWith("insertFromPaste") || t === "insertFromDrop" || t === "insertFromYank"){ e.preventDefault(); P.pasteAttempts++; logEvent("paste","Tried to paste text into the written answer"); toast("Pasting is disabled for this task."); return; }
+    const n = (e.data || "").length;
+    if ((t === "insertText" && n > 12) || (t === "insertReplacementText" && n > 20)){
+      T.bulkInserts++; T.bulkChars += n; logEvent("typing", `Text inserted without typing (${n} characters at once)`);
+    }
+  });
+  ta.addEventListener("drop", e => e.preventDefault());
+  ta.addEventListener("input", () => {
+    state.writing = ta.value; const n = ta.value.trim().split(/\s+/).filter(Boolean).length;
+    $("#wc").textContent = `${n} words`; $("#wc").style.color = (n<sec.minWords||n>sec.maxWords) ? "var(--warn)" : "var(--ok)";
+  });
+  const done = timedOut => { state.writing = ta.value; finalizeTyping(ta.value); endSection(sec, timedOut); };
+  $("#submitW").onclick = async () => {
+    const n = ta.value.trim().split(/\s+/).filter(Boolean).length;
+    if (n < sec.minWords && !(await ask(`Your reply has ${n} words, which is below the minimum of ${sec.minWords}. Submit anyway?`))) return;
+    done(false);
+  };
+  ta.focus();
+  startTimer(sec.time, () => done(true));
+}
+function finalizeTyping(text){
+  const T = P.typing, len = text.length; T.finalChars = len;
+  if (T.firstKey) T.activeSeconds = Math.round((Date.now() - T.firstKey)/1000);
+  if (len > T.keys*1.15 + 30){ T.flags.push(`The answer has ${len} characters but only ${T.keys} keys were typed.`); logEvent("typing", "Text appeared without matching keystrokes"); }
+  if (T.maxBurst > 75){ T.flags.push(`Unusually fast typing: ${T.maxBurst} characters in 5 seconds.`); logEvent("typing", "Unusually fast typing burst"); }
+  if (T.bulkInserts) T.flags.push(`${T.bulkInserts} block(s) of text (${T.bulkChars} characters) appeared without being typed.`);
+}
+
+/* ---------- submit to Google Sheets ---------- */
+function blobToDataURL(b){ return new Promise(res => { if (!b) return res(null); const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(b); }); }
+async function buildPayload(){
+  const audio = await Promise.all(state.speaking.map(s => blobToDataURL(s.blob)));
+  const w = SECTIONS.find(s => s.type === "writing");
+  return {
+    format: "epa-v2", submissionId: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)),
+    testName: CONFIG.testName, candidate: state.candidate, startedAt: state.startedAt, finishedAt: state.finishedAt,
+    listeningPlays: state.listeningPlays, maxListeningPlays: CONFIG.maxListeningPlays, sectionLog: state.sectionLog,
+    sections: SECTIONS.filter(s => s.questions).map(s => ({ id:s.id, title:s.title,
+      questions: s.questions.map((q,qi) => ({ q:q.q, opts:q.opts, given: (state.answers[s.id]||{})[qi] ?? null })) })),
+    speaking: state.speaking.map((s,i) => ({ kind:s.kind, part:s.part, prompt:s.prompt, transcript:s.transcript, duration:s.duration, recSeconds:s.recSeconds, audio:audio[i] })),
+    writing: { prompt: w ? w.prompt : "", minWords: w ? w.minWords : 0, maxWords: w ? w.maxWords : 0, text: state.writing },
+    proctoring: { photo:P.photo, snapshots:P.snapshots, events:P.events, counts:P.counts, focusLost:P.focusLost, awaySeconds:Math.round(P.awayMs/1000),
+      fullscreenExits:P.fsExits, pasteAttempts:P.pasteAttempts, typing:P.typing, extensions:P.ext, multipleScreens:P.multiScreen,
+      faceDetection: P.aiReady ? "on" : "unavailable: " + (P.aiError || "not loaded"), speechScoring: !!SR && !state.srFailed, userAgent: navigator.userAgent }
+  };
+}
+async function sendPayload(body){
+  let lastErr = null;
+  for (let i=0; i<3; i++){
+    try {
+      const r = await fetch(CONFIG.googleScriptUrl, { method:"POST", body, redirect:"follow" });
+      const j = await r.json().catch(() => null);
+      if (j && j.ok) return "confirmed";
+      lastErr = new Error(j && j.error || ("HTTP " + r.status));
+      if (j && j.error) break;
+    } catch(e){ lastErr = e; }
+    await sleep(2000*(i+1));
+  }
+  if (lastErr instanceof TypeError){
+    try { await fetch(CONFIG.googleScriptUrl, { method:"POST", body, mode:"no-cors" }); return "sent"; } catch(e){}
+  }
+  throw lastErr || new Error("Unknown error");
+}
+async function finish(){
+  stopTimer(); snap("end", true); state.inTest = false; P.silent = false; state.finishedAt = new Date();
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  hideOverlay();
+  $("#timer").textContent = "Done"; $("#timer").classList.remove("low");
+  setHeader("Completed", 1);
+  $("#app").innerHTML = `<div class="card"><h1>Submitting your test…</h1>
+    <p id="subStatus">Please keep this page open. Uploading your answers and recordings can take up to a minute.</p>
+    <div class="row"><button id="retry" style="display:none">Try again</button></div></div>`;
+  window.scrollTo(0,0);
+  const body = JSON.stringify(await buildPayload());
+  const attempt = async () => {
+    $("#retry").style.display = "none"; $("#subStatus").textContent = "Please keep this page open. Uploading your answers and recordings can take up to a minute.";
+    try {
+      await sendPayload(body);
+      window.onbeforeunload = null; stopCamera();
+      renderThankYou();
+    } catch(e){
+      $("#subStatus").innerHTML = `<span class="bad">We couldn't submit your test (${esc(e.message)}).</span> Check your internet connection and click Try again. Don't close this page.`;
+      $("#retry").style.display = ""; $("#retry").onclick = attempt;
+    }
+  };
+  attempt();
+}
+
+function renderThankYou(){
+  const first = esc((state.candidate.name || "").split(" ")[0]);
+  const when = (state.finishedAt || new Date()).toLocaleString("en-IN", { dateStyle:"medium", timeStyle:"short" });
+  $("#app").innerHTML = `<div class="card ty">
+    ${CONFIG.logo ? `<img class="logo-big" src="${CONFIG.logo}" alt="${esc(CONFIG.organisation)}">` : ""}
+    <div class="tick">✓</div>
+    <h1>Thank you${first ? ", " + first : ""}!</h1>
+    <p>Your assessment has been submitted successfully.</p>
+    <p class="muted">Submitted on ${esc(when)}</p>
+    <h3>What happens next</h3>
+    <ul class="tight">
+      <li>${CONFIG.organisation ? esc(CONFIG.organisation) + "'s" : "Our"} recruitment team will review your responses.</li>
+      <li>We'll contact you by email or phone about the next steps.</li>
+      <li>There's no need to take the test again.</li>
+    </ul>
+    <p class="muted" style="margin-top:22px">You can now close this window.</p>
+  </div>`;
+}
+$("#brand").textContent = CONFIG.testName;
+if (CONFIG.logo){ $("#logoImg").src = CONFIG.logo; $("#logoImg").alt = CONFIG.organisation; $("#logoImg").style.display = ""; }
+renderStart();
+</script>
+</body>
+</html>
