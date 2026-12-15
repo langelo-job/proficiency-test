@@ -110,7 +110,12 @@ const CONFIG = {
     requireFullscreen: true,        // test runs in full screen; leaving it is recorded
     blockMultipleScreens: true,     // candidates with a second monitor can't start
     snapshotEverySeconds: 60,       // routine camera snapshot interval (extra snapshots are taken on every warning)
-    maxSnapshots: 90
+    maxSnapshots: 90,
+    // Head and eye sensitivity. Lower numbers = stricter. Measured from the candidate's own straight-ahead position.
+    headTurnLimit: 0.30,   // sideways head turn (about 25 degrees)
+    headTiltLimit: 0.14,   // up/down head tilt (about 20 degrees)
+    eyeLimit: 0.60,        // how far the eyes must look away (0 to 1)
+    holdSeconds: 3         // how long it must last before it counts
   },
   // Automatic rejection: the test ends and is marked "Rejected" when a rule is broken this many times.
   // Candidates get a warning each time before the limit. 0 = record it only, never reject.
@@ -122,11 +127,14 @@ const CONFIG = {
     windowSwitch: 3,   // left the test window (e.g. opened ChatGPT or another app)
     fullscreen: 3,     // exited full screen
     noFace: 4,         // face not visible for more than a few seconds
+    headTurn: 4,       // head turned left or right, away from the screen, for 3+ seconds
+    headUpDown: 4,     // head tilted up or down for 3+ seconds (looking down is allowed while typing the written answer)
+    eyesAway: 5,       // eyes looking away from the screen (sideways, up, or far down) for 3+ seconds
     notes: 3,          // book or notes seen on camera
     injectedText: 2,   // text appeared without being typed (AI tools, auto-typers)
     secondScreen: 1,   // a second monitor was connected during the test
     extension: 0,      // a browser extension changed the page (record only)
-    noise: 0           // continuous background noise (record only)
+    noise: 3           // continuous background noise (TV, crowd, traffic)
   }
 };
 
@@ -312,13 +320,15 @@ function snap(reason, force){
 const WARN = { noFace:"Keep your face visible to the camera.", multiFace:"Only you should be visible on camera.", multiPerson:"Only you should be in the room during the test.",
   lookAway:"Please keep looking at the screen.", phone:"Put your phone away. Phones aren't allowed during the test.", device:"Other devices aren't allowed during the test.",
   book:"Books and notes aren't allowed during the test.", voice:"Please don't talk during this section.", multiScreen:"Disconnect any extra screens.",
-  noise:"There's a lot of background noise. Please move to a quiet room." };
+  noise:"There's a lot of background noise. Please move to a quiet room.",
+  headTurn:"Keep your head facing the screen.", headUpDown:"Keep your head facing the screen.", eyes:"Keep your eyes on the screen." };
 const STRIKE_OF = { phone:"phone", device:"phone", multiFace:"otherPerson", multiPerson:"otherPerson", voice:"talking", noFace:"noFace",
-  book:"notes", multiScreen:"secondScreen", noise:"noise" };
+  book:"notes", multiScreen:"secondScreen", noise:"noise", headTurn:"headTurn", headUpDown:"headUpDown", eyes:"eyesAway" };
 const STRIKE_LABEL = { phone:"a mobile phone or another device was seen on camera", otherPerson:"another person was seen on camera",
   talking:"talking or other voices were heard during a silent section", windowSwitch:"you left the test window", fullscreen:"you left full screen",
   noFace:"your face wasn't visible to the camera", notes:"books or notes were seen on camera", injectedText:"text appeared without being typed (AI or auto-typing tool)",
-  secondScreen:"a second screen was connected", extension:"a browser extension changed the test page", noise:"there was continuous background noise" };
+  secondScreen:"a second screen was connected", extension:"a browser extension changed the test page", noise:"there was continuous background noise",
+  headTurn:"your head was turned away from the screen", headUpDown:"your head was tilted up or down, away from the screen", eyesAway:"your eyes were looking away from the screen" };
 P.strikes = {};
 function strike(type){
   if (!state.inTest || state.terminated) return;
@@ -379,30 +389,61 @@ async function loadAI(){
   try {
     const m = await import(MP_BASE + "/vision_bundle.mjs");
     const fs = await m.FilesetResolver.forVisionTasks(MP_BASE + "/wasm");
-    P.face = await m.FaceDetector.createFromOptions(fs, { baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite", delegate:"CPU" }, runningMode:"VIDEO", minDetectionConfidence:0.5 });
+    P.face = await m.FaceLandmarker.createFromOptions(fs, { baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", delegate:"CPU" },
+      runningMode:"VIDEO", numFaces:3, outputFaceBlendshapes:true, minFaceDetectionConfidence:0.5, minFacePresenceConfidence:0.5, minTrackingConfidence:0.5 });
     P.obj = await m.ObjectDetector.createFromOptions(fs, { baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite", delegate:"CPU" }, runningMode:"VIDEO", scoreThreshold:0.45, categoryAllowlist:["cell phone","person","laptop","book"] });
     P.aiReady = true;
   } catch(e){ P.aiError = String(e && e.message || e); }
 }
 loadAI();
 let lastObj = 0, lastTs = 0;
+P.poseHist = [];
+// Head direction from face landmarks: yaw = sideways, pitch = up/down. Eye direction from MediaPipe's eye-look scores.
+function headPose(L, bs){
+  const nose = L[1], rOut = L[33], lOut = L[263], chin = L[152];
+  const midX = (rOut.x + lOut.x)/2, midY = (rOut.y + lOut.y)/2, eyeDist = Math.hypot(lOut.x - rOut.x, lOut.y - rOut.y) || 0.001;
+  const yaw = (nose.x - midX) / eyeDist;
+  const pitch = (nose.y - midY) / ((chin.y - midY) || 0.001);
+  const g = {}; (bs || []).forEach(c => g[c.categoryName] = c.score);
+  const eyeSide = Math.max(Math.min(g.eyeLookOutLeft||0, g.eyeLookInRight||0), Math.min(g.eyeLookInLeft||0, g.eyeLookOutRight||0));
+  const eyeUp = Math.min(g.eyeLookUpLeft||0, g.eyeLookUpRight||0);
+  const eyeDown = Math.min(g.eyeLookDownLeft||0, g.eyeLookDownRight||0) * (1 - Math.max(g.eyeBlinkLeft||0, g.eyeBlinkRight||0));
+  return { yaw, pitch, eyeSide, eyeUp, eyeDown };
+}
+function median(a){ const s = a.slice().sort((x,y)=>x-y); return s.length ? s[Math.floor(s.length/2)] : 0; }
+function calibrate(){
+  if (P.poseHist.length >= 3) P.base = { yaw: median(P.poseHist.map(p=>p.yaw)), pitch: median(P.poseHist.map(p=>p.pitch)) };
+}
 function detectLoop(){
   if (!P.running) return;
   const v = $("#camVideo");
   try {
     if (P.aiReady && v.readyState >= 2){
       let now = performance.now(); if (now <= lastTs) now = lastTs + 1; lastTs = now;
-      const f = P.face.detectForVideo(v, now).detections || [];
-      P.faceCount = f.length;
-      let away = false;
-      if (f.length === 1 && f[0].keypoints && f[0].keypoints.length >= 3){
-        const [re, le, nose] = f[0].keypoints; const mid = (re.x+le.x)/2, d = Math.abs(re.x-le.x) || 0.001;
-        away = Math.abs((nose.x-mid)/d) > 0.6;
+      const res = P.face.detectForVideo(v, now) || {};
+      const faces = res.faceLandmarks || [];
+      P.faceCount = faces.length;
+      let turned = false, tilted = false, eyesAway = false;
+      P.pose = null;
+      if (faces.length === 1){
+        const pose = headPose(faces[0], (res.faceBlendshapes && res.faceBlendshapes[0]) ? res.faceBlendshapes[0].categories : []);
+        P.pose = pose;
+        if (!state.inTest){ P.poseHist.push(pose); if (P.poseHist.length > 15) P.poseHist.shift(); }
+        else {
+          const B = P.base || {yaw:0, pitch:pose.pitch}, C = CONFIG.proctoring, typing = P.section === "Written Communication";
+          const dy = pose.yaw - B.yaw, dp = pose.pitch - B.pitch;
+          turned = Math.abs(dy) > C.headTurnLimit;
+          tilted = dp < -C.headTiltLimit || (!typing && dp > C.headTiltLimit);
+          eyesAway = pose.eyeSide > C.eyeLimit || pose.eyeUp > C.eyeLimit || (!typing && pose.eyeDown > Math.min(0.9, C.eyeLimit + 0.2));
+        }
       }
       if (state.inTest){
-        condition("noFace", f.length === 0, "No face visible", 4000);
-        condition("multiFace", f.length > 1, "More than one face visible", 2000);
-        condition("lookAway", away, "Looking away from the screen", 5000);
+        const hold = CONFIG.proctoring.holdSeconds * 1000;
+        condition("noFace", faces.length === 0, "No face visible", 4000);
+        condition("multiFace", faces.length > 1, "More than one face visible", 2000);
+        condition("headTurn", turned, "Head turned left or right, away from the screen", hold);
+        condition("headUpDown", tilted, "Head tilted up or down, away from the screen", hold);
+        condition("eyes", eyesAway && !turned && !tilted, "Eyes looking away from the screen", hold);
       }
       if (now - lastObj > 2500){
         lastObj = now; lastTs = now + 1;
@@ -421,6 +462,7 @@ function detectLoop(){
   } catch(e){}
   const ps = $("#pStatus");
   if (!P.aiReady){ ps.className = "ps"; ps.textContent = "● Camera on"; }
+  else if (P.faceCount === 1 && state.inTest && ((cond.headTurn||{}).on || (cond.headUpDown||{}).on || (cond.eyes||{}).on)){ ps.className = "ps bad"; ps.textContent = "Look at the screen"; }
   else if (P.faceCount === 1){ ps.className = "ps"; ps.textContent = "● Face visible"; }
   else { ps.className = "ps bad"; ps.textContent = P.faceCount === 0 ? "No face visible" : "More than one face"; }
   if (!state.inTest && window.__onTick) window.__onTick();
@@ -575,6 +617,7 @@ function renderStart(){
       <li>Sit alone in a quiet, well-lit room. Keep your face visible to the camera the whole time.</li>
       <li>The test runs in full screen. Don't switch windows or tabs, or use other apps, phones, notes, translators or AI tools.</li>
       <li>Your camera, microphone, screen activity and typing are monitored. Snapshots are taken during the test.</li>
+      <li>Keep your head and eyes facing the screen. Repeatedly turning your head, looking up, down or sideways, other people, phones, talking or background noise will end your test.</li>
       <li>Every section is timed and submits automatically. You can't return to a section once you leave it.</li>
       <li>Don't refresh or close the page. Doing so ends the test.</li>
     </ul>
@@ -603,6 +646,7 @@ function renderStart(){
   <div class="card">
     <h2>3. Identity photo</h2>
     <p class="muted">Hold your government photo ID (Aadhaar, PAN, passport, driving licence or voter ID) next to your face, make sure both are clearly visible, and take a photo.</p>
+    <p class="muted">Then sit the way you will during the test, looking straight at the screen, before you press Start. The camera uses this position to tell when your head or eyes turn away.</p>
     <div class="row" style="margin-top:6px"><button class="secondary" id="photoBtn" disabled>Take photo</button></div>
     <div class="photo" id="photoBox"></div>
   </div>
@@ -677,7 +721,7 @@ function renderStart(){
     state.candidate = { name:$("#cName").value.trim(), email:$("#cEmail").value.trim(), phone:$("#cPhone").value.trim() };
     if (CONFIG.proctoring.requireFullscreen){ try { await document.documentElement.requestFullscreen(); } catch(e){ } }
     state.startedAt = new Date(); state.inTest = true;
-    newAttempt(); ping("Started the test");
+    newAttempt(); ping("Started the test"); calibrate();
     if (CONFIG.proctoring.requireFullscreen && !document.fullscreenElement) logEvent("fullscreen", "Full screen couldn't be started");
     snap("start", true);
     window.onbeforeunload = e => { e.preventDefault(); e.returnValue = ""; };
@@ -823,6 +867,8 @@ function renderWriting(sec){
     if (e.key === "Backspace" || e.key === "Delete") T.deletes++;
     if (e.key.length === 1 || e.key === "Enter"){
       T.keys++; const now = Date.now(); if (!T.firstKey) T.firstKey = now;
+      if (T.lastKey) T.typingMs = (T.typingMs || 0) + Math.min(now - T.lastKey, 2000);   // active typing time; long pauses don't count
+      T.lastKey = now;
       times.push(now); while (times.length && now - times[0] > 5000) times.shift();
       T.maxBurst = Math.max(T.maxBurst, times.length);
     }
