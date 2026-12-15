@@ -111,6 +111,22 @@ const CONFIG = {
     blockMultipleScreens: true,     // candidates with a second monitor can't start
     snapshotEverySeconds: 60,       // routine camera snapshot interval (extra snapshots are taken on every warning)
     maxSnapshots: 90
+  },
+  // Automatic rejection: the test ends and is marked "Rejected" when a rule is broken this many times.
+  // Candidates get a warning each time before the limit. 0 = record it only, never reject.
+  autoReject: {
+    enabled: true,
+    phone: 2,          // mobile phone or another laptop seen on camera
+    otherPerson: 2,    // another face or person seen on camera
+    talking: 3,        // talking or other voices during silent sections
+    windowSwitch: 3,   // left the test window (e.g. opened ChatGPT or another app)
+    fullscreen: 3,     // exited full screen
+    noFace: 4,         // face not visible for more than a few seconds
+    notes: 3,          // book or notes seen on camera
+    injectedText: 2,   // text appeared without being typed (AI tools, auto-typers)
+    secondScreen: 1,   // a second monitor was connected during the test
+    extension: 0,      // a browser extension changed the page (record only)
+    noise: 0           // continuous background noise (record only)
   }
 };
 
@@ -255,7 +271,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 function shuffle(a){ a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3500); }
 
-const state = { candidate:{}, startedAt:null, finishedAt:null, answers:{}, speaking:[], writing:"", sectionLog:{}, idx:0, inTest:false, srFailed:false, listeningPlays:0 };
+const state = { candidate:{}, terminated:false, rejection:null, lastStep:"", startedAt:null, finishedAt:null, answers:{}, speaking:[], writing:"", sectionLog:{}, idx:0, inTest:false, srFailed:false, listeningPlays:0 };
 let micStream = null, audioCtx = null, voice = null, timerInt = null;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -295,12 +311,68 @@ function snap(reason, force){
 }
 const WARN = { noFace:"Keep your face visible to the camera.", multiFace:"Only you should be visible on camera.", multiPerson:"Only you should be in the room during the test.",
   lookAway:"Please keep looking at the screen.", phone:"Put your phone away. Phones aren't allowed during the test.", device:"Other devices aren't allowed during the test.",
-  book:"Books and notes aren't allowed during the test.", voice:"Please don't talk during this section.", multiScreen:"Disconnect any extra screens." };
+  book:"Books and notes aren't allowed during the test.", voice:"Please don't talk during this section.", multiScreen:"Disconnect any extra screens.",
+  noise:"There's a lot of background noise. Please move to a quiet room." };
+const STRIKE_OF = { phone:"phone", device:"phone", multiFace:"otherPerson", multiPerson:"otherPerson", voice:"talking", noFace:"noFace",
+  book:"notes", multiScreen:"secondScreen", noise:"noise" };
+const STRIKE_LABEL = { phone:"a mobile phone or another device was seen on camera", otherPerson:"another person was seen on camera",
+  talking:"talking or other voices were heard during a silent section", windowSwitch:"you left the test window", fullscreen:"you left full screen",
+  noFace:"your face wasn't visible to the camera", notes:"books or notes were seen on camera", injectedText:"text appeared without being typed (AI or auto-typing tool)",
+  secondScreen:"a second screen was connected", extension:"a browser extension changed the test page", noise:"there was continuous background noise" };
+P.strikes = {};
+function strike(type){
+  if (!state.inTest || state.terminated) return;
+  P.strikes[type] = (P.strikes[type] || 0) + 1;
+  const R = CONFIG.autoReject, limit = R.enabled ? (R[type] || 0) : 0;
+  if (!limit) return;
+  const n = P.strikes[type];
+  if (n >= limit) return reject(`The test was ended because ${STRIKE_LABEL[type]}${limit > 1 ? ` (${n} times)` : ""}.`, type);
+  const left = limit - n, lbl = STRIKE_LABEL[type];
+  showOverlay(`Warning: ${lbl.charAt(0).toUpperCase() + lbl.slice(1)}`,
+    `This has been recorded. If it happens ${left} more time${left > 1 ? "s" : ""}, your test will end automatically and be marked as rejected.`,
+    "I understand, continue the test",
+    () => { hideOverlay(); if (CONFIG.proctoring.requireFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{}); });
+  ping(`${state.lastStep.split(" · ")[0]} · warning: ${lbl}`);
+}
+function reject(reason, type){
+  if (state.terminated) return;
+  state.terminated = true;
+  state.rejection = { reason, type, at: elapsed(), section: P.section };
+  logEvent("rejected", reason); snap("rejected", true);
+  hideOverlay(); $("#modal").style.display = "none";
+  const w = $("#wr"); if (w){ state.writing = w.value; finalizeTyping(w.value); }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  finish();
+}
+
+/* ---------- progress tracking (shows unfinished attempts in the sheet) ---------- */
+let attemptId = null;
+function newAttempt(){ if (!attemptId) attemptId = crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2); }
+function currentCandidate(){
+  if (state.candidate && state.candidate.name) return state.candidate;
+  const v = id => ($("#"+id) ? $("#"+id).value.trim() : "");
+  return { name:v("cName"), email:v("cEmail"), phone:v("cPhone") };
+}
+function progressBody(step, status){
+  return JSON.stringify({ format:"epa-progress", attemptId, testName:CONFIG.testName, candidate:currentCandidate(), step, status,
+    startedAt:state.startedAt, counts:P.counts, focusLost:P.focusLost, strikes:P.strikes });
+}
+function ping(step, status){
+  if (!CONFIG.googleScriptUrl || !attemptId) return;
+  state.lastStep = step;
+  try { fetch(CONFIG.googleScriptUrl, { method:"POST", body:progressBody(step, status || "In progress"), mode:"no-cors", keepalive:true }).catch(()=>{}); } catch(e){}
+}
+window.addEventListener("pagehide", () => {
+  if (!CONFIG.googleScriptUrl || !attemptId || state.terminated || state.done) return;
+  const started = !!state.startedAt;
+  const body = progressBody((state.lastStep || "System check") + " · closed or refreshed the page", started ? "Did not complete" : "Did not start");
+  try { navigator.sendBeacon(CONFIG.googleScriptUrl, new Blob([body], {type:"text/plain"})); } catch(e){}
+});
 function condition(type, active, label, minMs){
   const c = cond[type] || (cond[type] = {on:false, since:0, ev:null}); const now = Date.now();
   if (active){
     if (!c.on){ c.on = true; c.since = now; c.ev = null; }
-    else if (!c.ev && now - c.since >= minMs){ c.ev = logEvent(type, label); snap(type); toast(WARN[type] || label); }
+    else if (!c.ev && now - c.since >= minMs){ c.ev = logEvent(type, label); snap(type); toast(WARN[type] || label); if (STRIKE_OF[type]) strike(STRIKE_OF[type]); }
   } else if (c.on){ if (c.ev) c.ev.duration = Math.round((now - c.since)/1000); c.on = false; }
 }
 async function loadAI(){
@@ -345,6 +417,7 @@ function detectLoop(){
     }
     if ("isExtended" in screen){ P.multiScreen = screen.isExtended; if (state.inTest) condition("multiScreen", screen.isExtended, "A second screen was connected", 0); }
     if (state.inTest) condition("voice", P.silent && Date.now() - P.lastLoud < 3000, "Talking or other voices during a silent section", 6000);
+    if (state.inTest) condition("noise", P.silent && (P.noiseFloor || 0) > 0.02, "Continuous background noise", 15000);
   } catch(e){}
   const ps = $("#pStatus");
   if (!P.aiReady){ ps.className = "ps"; ps.textContent = "● Camera on"; }
@@ -355,9 +428,17 @@ function detectLoop(){
 }
 function startVoiceMonitor(){
   try {
-    const c = ctx(), src = c.createMediaStreamSource(micStream), an = c.createAnalyser(); an.fftSize = 1024; src.connect(an);
-    const buf = new Float32Array(an.fftSize); clearInterval(P.voiceTimer);
-    P.voiceTimer = setInterval(() => { an.getFloatTimeDomainData(buf); let s=0; for (const x of buf) s += x*x; if (Math.sqrt(s/buf.length) > 0.05) P.lastLoud = Date.now(); }, 200);
+    const c = ctx(), src = c.createMediaStreamSource(micStream), an = c.createAnalyser(); an.fftSize = 2048; src.connect(an);
+    const buf = new Float32Array(an.fftSize), freq = new Uint8Array(an.frequencyBinCount), hz = c.sampleRate / an.fftSize, hist = [];
+    clearInterval(P.voiceTimer);
+    P.voiceTimer = setInterval(() => {
+      an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x*x; const rms = Math.sqrt(s/buf.length);
+      an.getByteFrequencyData(freq); let tot = 0, band = 0;
+      for (let i = 1; i < freq.length; i++){ const e = freq[i]*freq[i]; tot += e; const f = i*hz; if (f >= 300 && f <= 3400) band += e; }
+      hist.push(rms); if (hist.length > 50) hist.shift();
+      P.noiseFloor = hist.length >= 50 ? hist.slice().sort((a,b)=>a-b)[10] : 0;   // quietest 20% over the last 10 seconds
+      if (rms > Math.max(0.035, P.noiseFloor*2.5) && tot > 0 && band/tot > 0.55) P.lastLoud = Date.now();   // speech-like sound
+    }, 200);
   } catch(e){}
 }
 async function startCamera(){
@@ -379,19 +460,20 @@ async function startCamera(){
 function stopCamera(){ P.running = false; clearInterval(P.snapTimer); clearInterval(P.voiceTimer); if (P.stream) P.stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); $("#proctor").style.display = "none"; }
 
 /* ---------- window, full screen, keyboard, extensions ---------- */
-window.addEventListener("blur", () => { if (!state.inTest || P.awaySince) return; P.awaySince = Date.now(); P.focusLost++; P.lastFocusEv = logEvent("focus", "Left the test window"); });
+window.addEventListener("blur", () => { if (!state.inTest || P.awaySince) return; P.awaySince = Date.now(); P.focusLost++; P.lastFocusEv = logEvent("focus", "Left the test window"); strike("windowSwitch"); });
 window.addEventListener("focus", () => {
   if (!P.awaySince) return; const d = Date.now() - P.awaySince; P.awayMs += d; P.awaySince = 0;
   if (P.lastFocusEv) P.lastFocusEv.duration = Math.round(d/1000);
   if (state.inTest){ snap("focus"); toast(`You left the test window (${P.focusLost}). This is recorded.`); }
 });
-document.addEventListener("visibilitychange", () => { if (state.inTest && document.hidden && !P.awaySince){ P.awaySince = Date.now(); P.focusLost++; P.lastFocusEv = logEvent("focus", "Switched tab or minimised the browser"); } });
+document.addEventListener("visibilitychange", () => { if (state.inTest && document.hidden && !P.awaySince){ P.awaySince = Date.now(); P.focusLost++; P.lastFocusEv = logEvent("focus", "Switched tab or minimised the browser"); strike("windowSwitch"); } });
 document.addEventListener("fullscreenchange", () => {
   if (!state.inTest || !CONFIG.proctoring.requireFullscreen) return;
   if (!document.fullscreenElement){
     P.fsExits++; P.fsEv = logEvent("fullscreen", "Exited full screen"); P.fsSince = Date.now(); snap("fullscreen");
     showOverlay("You left full screen", "This test must be taken in full screen. Leaving it is recorded.", "Return to full screen",
       () => document.documentElement.requestFullscreen().catch(() => toast("Press F11 or allow full screen to continue.")));
+    strike("fullscreen");
   } else { hideOverlay(); if (P.fsEv) P.fsEv.duration = Math.round((Date.now()-P.fsSince)/1000); }
 });
 document.addEventListener("keydown", e => {
@@ -411,7 +493,7 @@ new MutationObserver(ms => {
     if (n.closest("#app,header,#toast,#overlay,#modal,#proctor")) continue;
     if (["SCRIPT","STYLE","LINK"].includes(n.tagName)) continue;
     const name = n.tagName.toLowerCase() + (n.id ? "#"+n.id : "") + (n.className && typeof n.className === "string" ? "."+n.className.split(" ")[0] : "");
-    if (!P.ext.includes(name)){ P.ext.push(name); logEvent("extension", `Something was added to the page that isn't part of the test (possible browser extension): ${name}`); }
+    if (!P.ext.includes(name)){ P.ext.push(name); logEvent("extension", `Something was added to the page that isn't part of the test (possible browser extension): ${name}`); strike("extension"); }
   }
 }).observe(document.documentElement, { childList:true, subtree:true });
 
@@ -549,6 +631,14 @@ function renderStart(){
     if ($("#cEmail").value && !emailOk()) hint.push("Enter a valid email address.");
     $("#fieldHint").textContent = hint.join(" ");
     $("#photoBtn").disabled = !(P.stream && faceOk());
+    const detailsOk = $("#cName").value.trim() && emailOk() && phoneOk();
+    if (detailsOk && !attemptId && !P.detailsTimer) P.detailsTimer = setTimeout(() => {
+      P.detailsTimer = null;
+      if ($("#cName") && $("#cName").value.trim() && emailOk() && phoneOk()){ newAttempt(); ping("Entered details · system check", "Not started"); }
+    }, 3000);
+    if (attemptId && P.stream && !P.camPinged){ P.camPinged = true; ping("System check · camera allowed", "Not started"); }
+    if (attemptId && !screensOk() && !P.screenPinged){ P.screenPinged = true; ping("System check · blocked by a second screen", "Not started"); }
+    if (attemptId && P.photo && !P.photoPinged){ P.photoPinged = true; ping("System check · ID photo taken", "Not started"); }
     $("#beginBtn").disabled = !(CONFIG.googleScriptUrl && $("#cName").value.trim() && emailOk() && phoneOk() && P.stream && P.photo && faceOk() && screensOk() && $("#agree1").checked && $("#agree2").checked);
   };
   window.__onTick = update;
@@ -564,6 +654,7 @@ function renderStart(){
       $("#camBtn").textContent = "Camera and microphone allowed"; $("#camBtn").disabled = true; $("#testRec").disabled = false;
       stopLvl = startMeter($("#lvl")); update();
     } catch(e){
+      if (attemptId) ping("System check · camera or microphone blocked", "Not started");
       status("Camera or microphone access was blocked. Click the camera icon in the address bar, allow both, and try again. The page must be opened over HTTPS.", false);
     }
   };
@@ -586,6 +677,7 @@ function renderStart(){
     state.candidate = { name:$("#cName").value.trim(), email:$("#cEmail").value.trim(), phone:$("#cPhone").value.trim() };
     if (CONFIG.proctoring.requireFullscreen){ try { await document.documentElement.requestFullscreen(); } catch(e){ } }
     state.startedAt = new Date(); state.inTest = true;
+    newAttempt(); ping("Started the test");
     if (CONFIG.proctoring.requireFullscreen && !document.fullscreenElement) logEvent("fullscreen", "Full screen couldn't be started");
     snap("start", true);
     window.onbeforeunload = e => { e.preventDefault(); e.returnValue = ""; };
@@ -595,6 +687,7 @@ function renderStart(){
 
 /* ---------- section flow ---------- */
 function goSection(i){
+  if (state.terminated) return;
   state.idx = i;
   if (i >= SECTIONS.length) return finish();
   renderIntro(SECTIONS[i]);
@@ -613,7 +706,9 @@ function renderIntro(sec){
   window.scrollTo(0,0);
 }
 function startSection(sec){
+  if (state.terminated) return;
   sec._done = false; P.section = sec.title; P.silent = (sec.type === "mcq" || sec.type === "writing");
+  ping(`Section ${state.idx+1}/${SECTIONS.length}: ${sec.title}`);
   state.sectionLog[sec.id] = { start: new Date() };
   if (sec.type === "mcq" || sec.type === "listening") renderMCQ(sec);
   else if (sec.type === "speaking") runSpeaking(sec);
@@ -621,7 +716,7 @@ function startSection(sec){
   window.scrollTo(0,0);
 }
 function endSection(sec, timedOut){
-  if (sec._done) return; sec._done = true;
+  if (sec._done || state.terminated) return; sec._done = true;
   stopTimer(); if ("speechSynthesis" in window) speechSynthesis.cancel();
   $("#modal").style.display = "none";
   state.sectionLog[sec.id].end = new Date(); state.sectionLog[sec.id].timedOut = !!timedOut;
@@ -673,7 +768,11 @@ async function runSpeaking(sec){
   state.speaking = [];
   for (let i=0; i<sec.items.length; i++){
     setHeader(`Section ${state.idx+1} of ${SECTIONS.length} · Speaking ${i+1}/${sec.items.length}`, (state.idx + i/sec.items.length)/SECTIONS.length);
-    state.speaking.push(await runSpeakingItem(sec.items[i], i, sec.items.length));
+    if (state.terminated) return;
+    ping(`Section ${state.idx+1}/${SECTIONS.length}: ${sec.title} · item ${i+1} of ${sec.items.length}`);
+    const r = await runSpeakingItem(sec.items[i], i, sec.items.length);
+    if (state.terminated) return;
+    state.speaking.push(r);
   }
   endSection(sec, false);
 }
@@ -733,7 +832,7 @@ function renderWriting(sec){
     if (t.startsWith("insertFromPaste") || t === "insertFromDrop" || t === "insertFromYank"){ e.preventDefault(); P.pasteAttempts++; logEvent("paste","Tried to paste text into the written answer"); toast("Pasting is disabled for this task."); return; }
     const n = (e.data || "").length;
     if ((t === "insertText" && n > 12) || (t === "insertReplacementText" && n > 20)){
-      T.bulkInserts++; T.bulkChars += n; logEvent("typing", `Text inserted without typing (${n} characters at once)`);
+      T.bulkInserts++; T.bulkChars += n; logEvent("typing", `Text inserted without typing (${n} characters at once)`); strike("injectedText");
     }
   });
   ta.addEventListener("drop", e => e.preventDefault());
@@ -764,7 +863,8 @@ async function buildPayload(){
   const audio = await Promise.all(state.speaking.map(s => blobToDataURL(s.blob)));
   const w = SECTIONS.find(s => s.type === "writing");
   return {
-    format: "epa-v2", submissionId: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)),
+    format: "epa-v2", submissionId: attemptId, attemptId,
+    status: state.rejection ? "Rejected" : "Completed", rejection: state.rejection, lastStep: state.lastStep,
     testName: CONFIG.testName, candidate: state.candidate, startedAt: state.startedAt, finishedAt: state.finishedAt,
     listeningPlays: state.listeningPlays, maxListeningPlays: CONFIG.maxListeningPlays, sectionLog: state.sectionLog,
     sections: SECTIONS.filter(s => s.questions).map(s => ({ id:s.id, title:s.title,
@@ -773,6 +873,7 @@ async function buildPayload(){
     writing: { prompt: w ? w.prompt : "", minWords: w ? w.minWords : 0, maxWords: w ? w.maxWords : 0, text: state.writing },
     proctoring: { photo:P.photo, snapshots:P.snapshots, events:P.events, counts:P.counts, focusLost:P.focusLost, awaySeconds:Math.round(P.awayMs/1000),
       fullscreenExits:P.fsExits, pasteAttempts:P.pasteAttempts, typing:P.typing, extensions:P.ext, multipleScreens:P.multiScreen,
+      strikes:P.strikes, autoReject:CONFIG.autoReject,
       faceDetection: P.aiReady ? "on" : "unavailable: " + (P.aiError || "not loaded"), speechScoring: !!SR && !state.srFailed, userAgent: navigator.userAgent }
   };
 }
@@ -795,11 +896,13 @@ async function sendPayload(body){
 }
 async function finish(){
   stopTimer(); snap("end", true); state.inTest = false; P.silent = false; state.finishedAt = new Date();
+  newAttempt(); ping(state.rejection ? "Rejected · uploading answers" : "Uploading answers", state.rejection ? "Rejected" : "Submitting");
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   hideOverlay();
   $("#timer").textContent = "Done"; $("#timer").classList.remove("low");
-  setHeader("Completed", 1);
-  $("#app").innerHTML = `<div class="card"><h1>Submitting your test…</h1>
+  setHeader(state.rejection ? "Ended" : "Completed", 1);
+  $("#app").innerHTML = `<div class="card"><h1>${state.rejection ? "Your test has ended" : "Submitting your test…"}</h1>
+    ${state.rejection ? `<p class="bad">${esc(state.rejection.reason)}</p>` : ""}
     <p id="subStatus">Please keep this page open. Uploading your answers and recordings can take up to a minute.</p>
     <div class="row"><button id="retry" style="display:none">Try again</button></div></div>`;
   window.scrollTo(0,0);
@@ -808,8 +911,8 @@ async function finish(){
     $("#retry").style.display = "none"; $("#subStatus").textContent = "Please keep this page open. Uploading your answers and recordings can take up to a minute.";
     try {
       await sendPayload(body);
-      window.onbeforeunload = null; stopCamera();
-      renderThankYou();
+      window.onbeforeunload = null; state.done = true; stopCamera();
+      state.rejection ? renderEnded() : renderThankYou();
     } catch(e){
       $("#subStatus").innerHTML = `<span class="bad">We couldn't submit your test (${esc(e.message)}).</span> Check your internet connection and click Try again. Don't close this page.`;
       $("#retry").style.display = ""; $("#retry").onclick = attempt;
@@ -818,6 +921,16 @@ async function finish(){
   attempt();
 }
 
+function renderEnded(){
+  $("#app").innerHTML = `<div class="card ty">
+    ${CONFIG.logo ? `<img class="logo-big" src="${CONFIG.logo}" alt="${esc(CONFIG.organisation)}">` : ""}
+    <div class="tick" style="background:#fdecea;color:var(--bad)">✕</div>
+    <h1>Your test has ended</h1>
+    <p>${esc(state.rejection.reason)}</p>
+    <p class="muted">This breaks the test rules you agreed to before starting. Your responses up to this point have been sent to the recruitment team.</p>
+    <p class="muted" style="margin-top:22px">You can now close this window.</p>
+  </div>`;
+}
 function renderThankYou(){
   const first = esc((state.candidate.name || "").split(" ")[0]);
   const when = (state.finishedAt || new Date()).toLocaleString("en-IN", { dateStyle:"medium", timeStyle:"short" });
