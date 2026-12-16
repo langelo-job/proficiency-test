@@ -613,17 +613,15 @@ const secMinutes = s => s.type === "speaking" ? speakingMinutes(s) : Math.round(
 const optMinutes = o => SECTIONS.filter(s => o.sections.includes(s.id)).reduce((t,s) => t + secMinutes(s) + 1, 0);   // +1 min per section for instructions
 function renderStart(){
   setHeader("", 0);
-  const optCards = OPTIONS.map(o => `<label class="opt optcard" data-opt="${o.id}"><input type="radio" name="testOption" value="${o.id}">
-      <span style="flex:1"><b>${esc(o.label)}</b> <span class="pill" style="float:right">about ${optMinutes(o)} min</span><br>
-      <span class="muted">${esc(o.desc)}</span>
-      <table style="margin-top:6px">${SECTIONS.filter(s => o.sections.includes(s.id)).map(s => `<tr><td>${esc(s.id === "speaking" ? "Speaking (recorded)" : s.title)}</td><td style="width:90px">${s.type==="speaking" ? "about " : ""}${secMinutes(s)} min</td></tr>`).join("")}</table></span></label>`).join("");
+  state.option = OPTIONS[2];   // everyone takes the full assessment
   $("#app").innerHTML = `
   ${CONFIG.googleScriptUrl ? "" : `<div class="card notice"><b>This test isn't ready yet.</b> The administrator needs to add the Google Sheets link (googleScriptUrl) in the page settings.</div>`}
   <div class="card">
     ${CONFIG.logo ? `<img class="logo-big" src="${CONFIG.logo}" alt="${esc(CONFIG.organisation)}">` : ""}
     <h1>${esc(CONFIG.testName)}</h1>
     ${CONFIG.organisation && !CONFIG.logo ? `<p class="muted">${esc(CONFIG.organisation)}</p>` : ""}
-    <p>This assessment checks your English for professional, customer-facing work. After you enter your details, choose one of three options. Each option must be completed in one sitting.</p>
+    <p>This assessment checks your English for professional, customer-facing work. It takes about ${optMinutes(OPTIONS[2])} minutes, plus about 5 minutes for setup, and must be completed in one sitting.</p>
+    <table><tr><th>#</th><th>Section</th><th>Time</th></tr>${SECTIONS.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.id === "speaking" ? "Speaking (recorded)" : s.title)}</td><td>${s.type==="speaking" ? "about " : ""}${secMinutes(s)} min</td></tr>`).join("")}</table>
     <h3>Rules</h3>
     <ul class="tight">
       <li>Use Google Chrome or Microsoft Edge on a laptop or desktop, with a webcam and a headset.</li>
@@ -643,12 +641,7 @@ function renderStart(){
     <div class="wc" id="fieldHint"></div>
   </div>
   <div class="card">
-    <h2>2. Choose your assessment</h2>
-    <p class="muted">Select the option your recruiter asked you to take. Times are approximate and don't include about 5 minutes for the setup steps below.</p>
-    ${optCards}
-  </div>
-  <div class="card">
-    <h2>3. System check</h2>
+    <h2>2. System check</h2>
     <p class="muted">Allow your camera and microphone. Your camera preview appears in the bottom-right corner.</p>
     <div class="row" style="margin-top:6px"><button id="camBtn">Allow camera and microphone</button></div>
     <table class="checks" style="margin-top:14px" id="checks"></table>
@@ -662,7 +655,7 @@ function renderStart(){
     <div id="micStatus"></div>
   </div>
   <div class="card">
-    <h2>4. Identity photo</h2>
+    <h2>3. Identity photo</h2>
     <p class="muted">Hold your government photo ID (Aadhaar, PAN, passport, driving licence or voter ID) next to your face, make sure both are clearly visible, and take a photo.</p>
     <p class="muted">Then sit the way you will during the test, looking straight at the screen, before you press Start. The camera uses this position to tell when your head or eyes turn away.</p>
     <div class="row" style="margin-top:6px"><button class="secondary" id="photoBtn" disabled>Take photo</button></div>
@@ -704,17 +697,6 @@ function renderStart(){
     $("#beginBtn").disabled = !(CONFIG.googleScriptUrl && state.option && $("#cName").value.trim() && emailOk() && phoneOk() && P.stream && P.photo && faceOk() && screensOk() && $("#agree1").checked && $("#agree2").checked);
   };
   window.__onTick = update;
-  const params = new URLSearchParams(location.search), pre = +(params.get("option") || 0);
-  document.querySelectorAll('input[name="testOption"]').forEach(r => {
-    if (+r.value === pre) r.checked = true;
-    r.onchange = () => {
-      state.option = OPTIONS.find(o => o.id === +r.value);
-      document.querySelectorAll(".optcard").forEach(c => c.classList.toggle("sel", c.querySelector("input").checked));
-      if (attemptId) ping(`Chose ${state.option.label}`, "Not started");
-      update();
-    };
-    if (r.checked) r.onchange();
-  });
   ["cName","cEmail","cPhone"].forEach(id => $("#"+id).oninput = update);
   $("#agree1").onchange = update; $("#agree2").onchange = update;
   update();
