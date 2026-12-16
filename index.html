@@ -106,6 +106,7 @@ const CONFIG = {
   // Paste your Google Apps Script web app URL here (it ends with /exec). See the setup steps in google-apps-script.gs
   googleScriptUrl: "https://script.google.com/macros/s/AKfycbxGkkbpPVJEC9aXJdLXssUOP07y-E3iC06KetebBI3AH2ZmJcS0ccsNdsVz_qNjvSLhhA/exec",
   recognitionLang: "en-IN",         // speech-recognition accent: en-IN, en-US, en-GB ...
+  mtiRecognitionLang: "en-US",      // neutral accent used for the MTI read-aloud sentences, so accent influence shows up
   ttsVoicePreference: ["en-GB", "en-US", "en-IN"],
   maxListeningPlays: 2,
   proctoring: {
@@ -145,9 +146,9 @@ const CONFIG = {
    ===================================================================== */
 const SECTIONS = [
 {
-  id: "grammar", type: "mcq", title: "Grammar & Sentence Correction", time: 600, weight: 0.20,
+  id: "grammar", type: "mcq", title: "Grammar & Sentence Correction", time: 480, weight: 0.20,
   short: "Choose the option that makes each sentence grammatically correct.",
-  instructions: ["14 questions, 10 minutes.", "Some questions ask you to find the error in a sentence.", "Unanswered questions score zero, so answer every question."],
+  instructions: ["14 questions, 8 minutes.", "Some questions ask you to find the error in a sentence.", "Unanswered questions score zero, so answer every question."],
   questions: [
     {q:"Hardly ______ the call when the system crashed.", opts:["I had answered","had I answered","I answered","did I answered"]},
     {q:"Neither the team leader nor the agents ______ aware of the policy change.", opts:["was","were","is","has been"]},
@@ -166,9 +167,9 @@ const SECTIONS = [
   ]
 },
 {
-  id: "vocab", type: "mcq", title: "Vocabulary & Usage", time: 360, weight: 0.15,
+  id: "vocab", type: "mcq", title: "Vocabulary & Usage", time: 300, weight: 0.15,
   short: "Choose the best word or meaning for each question.",
-  instructions: ["11 questions, 6 minutes.", "Questions cover word meaning, usage, idioms and spelling."],
+  instructions: ["11 questions, 5 minutes.", "Questions cover word meaning, usage, idioms and spelling."],
   questions: [
     {q:"The agent tried to ______ the angry customer with a sincere apology and a quick fix.", opts:["aggravate","placate","implicate","deprecate"]},
     {q:"The new workflow is designed to ______ delays caused by manual data entry.", opts:["militate","migrate","mitigate","motivate"]},
@@ -184,9 +185,9 @@ const SECTIONS = [
   ]
 },
 {
-  id: "reading", type: "mcq", title: "Reading Comprehension", time: 540, weight: 0.20,
+  id: "reading", type: "mcq", title: "Reading Comprehension", time: 420, weight: 0.20,
   short: "Read the passage and answer the questions. You may scroll back to the passage at any time.",
-  instructions: ["1 passage, 6 questions, 9 minutes.", "Some questions ask what the author implies, not just what is stated."],
+  instructions: ["1 passage, 6 questions, 7 minutes.", "Some questions ask what the author implies, not just what is stated."],
   passage: [
     "For years, contact centres measured success primarily by average handle time (AHT): the shorter the call, the more efficient the agent. The logic seemed sound, since faster calls meant more customers served per hour and lower costs. Yet many organisations discovered that the metric was quietly undermining the very thing it was meant to improve. Agents under pressure to keep calls short often rushed to close conversations before an issue was fully understood. Customers then called back, sometimes repeatedly, and each repeat contact added cost and eroded satisfaction.",
     "This realisation has pushed many companies toward first-contact resolution (FCR) as a guiding measure. FCR asks a simpler but more demanding question: was the customer's problem solved the first time they reached out? Studies across the industry have repeatedly linked higher FCR with stronger customer loyalty and, perhaps counter-intuitively, with lower overall operating costs, since fewer repeat contacts reach the queue.",
@@ -202,9 +203,9 @@ const SECTIONS = [
   ]
 },
 {
-  id: "listening", type: "listening", title: "Listening Comprehension", time: 420, weight: 0.20,
+  id: "listening", type: "listening", title: "Listening Comprehension", time: 360, weight: 0.20,
   short: "Play the customer's voicemail and answer the questions. Read the questions before you press play.",
-  instructions: ["1 audio clip, 7 questions, 7 minutes.", "You can play the audio a maximum of 2 times. There is no transcript.", "Use headphones and turn your volume up before you start."],
+  instructions: ["1 audio clip, 7 questions, 6 minutes.", "You can play the audio a maximum of 2 times. There is no transcript.", "Use headphones and turn your volume up before you start."],
   script: [
     "Hi, this is Meera Pillai calling about order number four, seven, two, nine, one.",
     "I placed it on the twelfth, and I was promised delivery within five working days, but it's now been nine days.",
@@ -227,45 +228,48 @@ const SECTIONS = [
   id: "speaking", type: "speaking", title: "Speaking", weight: 0.25,
   short: "Your answers are recorded. Recording starts automatically after the beep and you get one attempt per item.",
   instructions: [
-    "Part A: read 4 sentences aloud.",
-    "Part B: listen to 4 sentences and repeat each one exactly. The text is not shown.",
+    "Part A: read 5 sentences aloud. These also check how clearly you pronounce English sounds.",
+    "Part B: listen to 3 sentences and repeat each one exactly. The text is not shown.",
     "Part C: listen to a short announcement and summarise it in your own words.",
-    "Part D: answer 2 open questions.",
+    "Part D: answer 1 open question.",
     "Part E: respond to an upset customer in a role-play.",
-    "About 10 minutes in total. Speak clearly at a natural pace and keep talking until the timer ends or you have finished."
+    "About 7 minutes in total. Speak clearly at a natural pace and keep talking until the timer ends or you have finished."
   ],
   items: [
-    {kind:"read", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:8, rec:15,
-     text:"We sincerely apologise for the inconvenience caused by the unscheduled maintenance on Thursday afternoon."},
-    {kind:"read", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:8, rec:15,
-     text:"Your refund has been authorised and should reflect in your account within three to five working days."},
-    {kind:"read", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:8, rec:15,
-     text:"The specific statistics suggest that thoroughly prepared agents resolve queries significantly faster."},
-    {kind:"read", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:8, rec:15,
-     text:"Unfortunately, the warranty doesn't cover accidental damage, although an extended protection plan is available."},
+    {kind:"mti", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:5, rec:12,
+     text:"We value every visitor, and we will verify your voucher very quickly.",
+     groups:{"v/w":["we","value","every","visitor","will","verify","voucher","very"]}},
+    {kind:"mti", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:5, rec:12,
+     text:"I think these three things through thoroughly before Thursday.",
+     groups:{"th":["think","these","three","things","through","thoroughly","thursday"]}},
+    {kind:"mti", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:5, rec:12,
+     text:"Zara used the zip code to join the jazz club in June.",
+     groups:{"z/j":["zara","used","zip","join","jazz","june"]}},
+    {kind:"mti", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:5, rec:12,
+     text:"Students should start at the school station by six, especially on Sundays.",
+     groups:{"s-clusters (st/sk/sp)":["students","start","school","station","especially"],"sh/s":["should","six","sundays"]}},
+    {kind:"mti", part:"Part A · Read aloud", title:"Read the sentence aloud", instr:"Read the sentence clearly and naturally.", prep:5, rec:12,
+     text:"Unfortunately, the development team couldn't determine the problem immediately.",
+     groups:{"word stress (long words)":["unfortunately","development","determine","problem","immediately"]}},
     {kind:"repeat", part:"Part B · Listen and repeat", title:"Listen, then repeat", instr:"The sentence plays once. Repeat it exactly after the beep.", rec:10,
      text:"Could you please confirm the last four digits of your registered mobile number?"},
     {kind:"repeat", part:"Part B · Listen and repeat", title:"Listen, then repeat", instr:"The sentence plays once. Repeat it exactly after the beep.", rec:10,
      text:"I completely understand your frustration, and I'll make sure this gets resolved today."},
-    {kind:"repeat", part:"Part B · Listen and repeat", title:"Listen, then repeat", instr:"The sentence plays once. Repeat it exactly after the beep.", rec:10,
-     text:"The technician will arrive between ten and twelve, weather permitting."},
     {kind:"repeat", part:"Part B · Listen and repeat", title:"Listen, then repeat", instr:"The sentence plays once. Repeat it exactly after the beep.", rec:12,
      text:"Before we proceed, I'm required to inform you that this call may be recorded for quality purposes."},
     {kind:"retell", part:"Part C · Listen and summarise", title:"Summarise the announcement", instr:"The announcement plays once. After 15 seconds to prepare, summarise the key points in your own words.", prep:15, rec:45,
      text:"Starting next month, customers on the basic plan will be able to raise support tickets through the mobile app instead of only by email. Tickets marked urgent will be answered within four hours, while all others will receive a response within one working day. However, phone support will remain available only to premium customers."},
-    {kind:"free", part:"Part D · Open question", title:"Give your opinion", instr:"Prepare for 20 seconds, then speak for up to 60 seconds.", prep:20, rec:60,
-     text:"Some people believe customer service will be handled almost entirely by AI within the next ten years. Do you agree or disagree? Give reasons and an example."},
     {kind:"free", part:"Part D · Open question", title:"Describe an experience", instr:"Prepare for 20 seconds, then speak for up to 60 seconds.", prep:20, rec:60,
      text:"Describe a time you had to explain something complicated to someone who didn't understand it at first. What did you do to make sure they understood?"},
-    {kind:"roleplay", part:"Part E · Role-play", title:"Handle the customer", instr:"You are a support agent. Prepare for 30 seconds, then respond for up to 75 seconds exactly as you would on a live call.", prep:30, rec:75,
+    {kind:"roleplay", part:"Part E · Role-play", title:"Handle the customer", instr:"You are a support agent. Prepare for 20 seconds, then respond for up to 60 seconds exactly as you would on a live call.", prep:20, rec:60,
      text:"Customer: \"I've been charged twice for the same subscription, and this is the third time I'm calling about it. Nobody has fixed it. If it isn't sorted today, I'm cancelling my account.\""}
   ]
 },
 {
-  id: "writing", type: "writing", title: "Written Communication", time: 720, weight: 0,
+  id: "writing", type: "writing", title: "Written Communication", time: 600, weight: 0,
   short: "Write a reply to the customer email below.",
-  instructions: ["1 task, 12 minutes.", "Write 120 to 200 words.", "Pasting text is disabled.", "A reviewer marks this task by hand."],
-  minWords: 120, maxWords: 200,
+  instructions: ["1 task, 10 minutes.", "Write 100 to 180 words.", "Pasting text is disabled."],
+  minWords: 100, maxWords: 180,
   prompt: "A customer has emailed: \"I was charged ₹2,499 for a premium plan that I cancelled last month. I have the cancellation confirmation email. This is unacceptable. I want my money back and an explanation.\"",
   tasks: ["Apologise appropriately without sounding scripted.", "Explain clearly what happens next.", "Give a realistic timeline.", "Keep a professional, empathetic tone, and don't promise anything you can't guarantee."]
 }
@@ -574,11 +578,11 @@ function countdown(sec, onTick, earlyBtn){
     const iv = setInterval(() => { left--; onTick(left); if (left<=0) finish(); }, 1000);
     if (earlyBtn) earlyBtn.onclick = finish; });
 }
-function startRecognition(){
+function startRecognition(lang){
   if (!SR || state.srFailed) return null;
   const finals=[]; let active=true, r=null, endResolve=null, fatal=false;
   const make = () => {
-    r = new SR(); r.lang=CONFIG.recognitionLang; r.continuous=true; r.interimResults=true; r._interim="";
+    r = new SR(); r.lang=lang || CONFIG.recognitionLang; r.continuous=true; r.interimResults=true; r._interim="";
     r.onresult = e => { let interim=""; for (let i=e.resultIndex;i<e.results.length;i++){ const x=e.results[i]; if (x.isFinal) finals.push(x[0].transcript); else interim+=x[0].transcript; } r._interim=interim; };
     r.onerror = e => { if (["not-allowed","service-not-allowed","network","audio-capture"].includes(e.error)){ fatal=true; active=false; state.srFailed=true; } };
     r.onend = () => { if (r._interim){ finals.push(r._interim); r._interim=""; } if (active){ try{ make(); }catch(e){} } else if (endResolve) endResolve(); };
@@ -588,11 +592,11 @@ function startRecognition(){
   return { stop: () => new Promise(res => { active=false; endResolve=res; try{ r.stop(); }catch(e){ res(); } setTimeout(res, 2500); })
                      .then(() => fatal ? null : finals.join(" ").replace(/\s+/g," ").trim()) };
 }
-async function recordItem(seconds, earlyBtn, onTick){
+async function recordItem(seconds, earlyBtn, onTick, lang){
   const chunks=[]; let mr;
   try { mr = new MediaRecorder(micStream, {audioBitsPerSecond:32000}); } catch(e){ try { mr = new MediaRecorder(micStream); } catch(e2){ mr = null; } }
   if (mr){ mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); }; mr.start(); }
-  const rec = startRecognition(); const t0 = Date.now();
+  const rec = startRecognition(lang); const t0 = Date.now();
   await countdown(seconds, onTick, earlyBtn);
   const duration = (Date.now()-t0)/1000;
   if (mr){ const stopped = new Promise(r => mr.onstop = r); mr.stop(); await stopped; }
@@ -610,7 +614,7 @@ const OPTIONS = [
 ];
 let TEST = SECTIONS;   // the sections in the chosen option
 const secMinutes = s => s.type === "speaking" ? speakingMinutes(s) : Math.round(s.time/60);
-const optMinutes = o => SECTIONS.filter(s => o.sections.includes(s.id)).reduce((t,s) => t + secMinutes(s) + 1, 0);   // +1 min per section for instructions
+const optMinutes = o => Math.round(SECTIONS.filter(s => o.sections.includes(s.id)).reduce((t,s) => t + secMinutes(s) + 0.5, 0));   // +30 s per section for instructions
 function renderStart(){
   setHeader("", 0);
   state.option = OPTIONS[2];   // everyone takes the full assessment
@@ -859,10 +863,10 @@ async function runSpeakingItem(it, i, n){
   const early = $("#spEarly"); early.style.display = "";
   const stopMeter = startMeter($("#spLvl"));
   if (["free","roleplay"].includes(it.kind)) setTimeout(() => snap("speaking"), 8000);
-  const r = await recordItem(it.rec, early, tick);
+  const r = await recordItem(it.rec, early, tick, it.kind === "mti" ? CONFIG.mtiRecognitionLang : null);
   stopMeter(); early.style.display = "none"; cnt.textContent = ""; st.textContent = "Saved";
   await sleep(600);
-  return { kind:it.kind, part:it.part, prompt:it.text, transcript:r.transcript, blob:r.blob, duration:Math.round(r.duration), recSeconds:it.rec };
+  return { kind:it.kind, part:it.part, prompt:it.text, groups:it.groups || null, transcript:r.transcript, blob:r.blob, duration:Math.round(r.duration), recSeconds:it.rec };
 }
 
 /* ---------- writing (with typing analysis) ---------- */
@@ -928,7 +932,7 @@ async function buildPayload(){
     listeningPlays: state.listeningPlays, maxListeningPlays: CONFIG.maxListeningPlays, sectionLog: state.sectionLog,
     sections: TEST.filter(s => s.questions).map(s => ({ id:s.id, title:s.title,
       questions: s.questions.map((q,qi) => ({ q:q.q, opts:q.opts, given: (state.answers[s.id]||{})[qi] ?? null })) })),
-    speaking: state.speaking.map((s,i) => ({ kind:s.kind, part:s.part, prompt:s.prompt, transcript:s.transcript, duration:s.duration, recSeconds:s.recSeconds, audio:audio[i] })),
+    speaking: state.speaking.map((s,i) => ({ kind:s.kind, part:s.part, prompt:s.prompt, groups:s.groups, transcript:s.transcript, duration:s.duration, recSeconds:s.recSeconds, audio:audio[i] })),
     writing: { taken: !!w, prompt: w ? w.prompt : "", minWords: w ? w.minWords : 0, maxWords: w ? w.maxWords : 0, text: state.writing },
     proctoring: { photo:P.photo, snapshots:P.snapshots, events:P.events, counts:P.counts, focusLost:P.focusLost, awaySeconds:Math.round(P.awayMs/1000),
       fullscreenExits:P.fsExits, pasteAttempts:P.pasteAttempts, typing:P.typing, extensions:P.ext, multipleScreens:P.multiScreen,
